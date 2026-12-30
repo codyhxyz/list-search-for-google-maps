@@ -102,12 +102,14 @@ const html = (status: number, body: string): Reply => ({ status, body, type: 'te
 const json = (body: unknown): Reply => ({ status: 200, body: wire(body), type: 'application/json' });
 const badToken = html(refusedToken.status, refusedToken.body);
 
-const TOKENS = { createitem: '28', deleteitem: '26', create: '27' };
+const TOKENS = { createitem: '28', deleteitem: '26', create: '27', writeaction: '02' };
 const KINDS: Record<number, readonly [List['kind'], code: string]> = {
-  1: ['favorites', '2'], 2: ['want-to-go', '3'], 7: ['travel-plans', '5'], 8: ['saved-places', '6'],
+  1: ['favorites', '2'], 2: ['want-to-go', '3'], 7: ['travel-plans', '5'], 8: ['saved-places', '6'], 4: ['starred', 'none'],
 };
 export const kindOf = (list: TrueList): List['kind'] => KINDS[list.type]?.[0] ?? 'own';
 const codeOf = (list: TrueList) => KINDS[list.type]?.[1] ?? '1';
+/** What place answers call a place, and what a star must repeat. */
+const addressOf = (fid: string) => `The place, 5% *!off & more, ${fid}`;
 /** Built-in lists are named in the language of the request. */
 export const nameIn = (list: TrueList, language: string): string =>
   (list.type in KINDS ? `${list.name} (${language})` : list.name);
@@ -120,6 +122,9 @@ const strangers = [entry(null, 'A dropped pin'), ...Array.from({ length: PAGE },
 
 export const trueList = (type: number, id: string, name: string, changed: number, rest: Partial<TrueList> = {}): TrueList =>
   ({ type, id, name, changed, emoji: '', privacy: 1, places: new Map(), others: 0, locked: false, ...rest });
+
+/** Every account has it. The ID is only ours: requests about lists cannot reach it, so none can tell what is in it. */
+export const STARRED = trueList(4, 'starred', 'Starred places', 0, { others: Infinity });
 
 export interface State {
   readonly at: number;
@@ -151,7 +156,7 @@ export class FakeGoogle {
   content = '';
   /** Requests that Google's own page would never send. */
   readonly violations: string[] = [];
-  /** The requests that arrived: 'page', 'place', 'getlist', 'createitem', 'deleteitem', 'create'. */
+  /** The requests that arrived: 'page', 'place', 'getlist', 'createitem', 'deleteitem', 'create', 'writeaction'. */
   readonly log: string[] = [];
   /** Asked about every request, such as 'getlist <id>'. A no is a violation. */
   allows: (request: string) => boolean = () => true;
@@ -167,8 +172,8 @@ export class FakeGoogle {
     this.user = user;
     this.language = language;
     this.#time = time;
-    this.history = [{ at: -Infinity, lists, elsewhere: true }];
-    this.defaultHistory = [{ at: -Infinity, lists: defaultLists, elsewhere: true }];
+    this.history = [{ at: -Infinity, lists: [STARRED, ...lists], elsewhere: true }];
+    this.defaultHistory = [{ at: -Infinity, lists: [STARRED, ...defaultLists], elsewhere: true }];
   }
 
   /** What the account holds. Setting it is a change made elsewhere. */
@@ -267,7 +272,8 @@ export class FakeGoogle {
   }
 
   #serve(url: URL, lag: number): Reply {
-    const [, request] = /^\/maps\/preview\/(?:entitylist\/)?(.*)$/.exec(url.pathname) ?? [];
+    const path = /^\/maps\/preview\/(.*)$/.exec(url.pathname)?.[1];
+    const request = path?.split('/').at(-1);
     this.log.push(request ?? 'page');
     try {
       if (url.origin !== 'https://www.google.com') throw new Error(`asked ${url.origin}`);
@@ -279,13 +285,14 @@ export class FakeGoogle {
       const language = url.searchParams.get('hl');
       if (query !== 'hl,gl,pb' || language !== this.language || url.searchParams.get('gl') !== 'us') throw new Error(`query ${url.search}`);
       const pb = readPb(url.searchParams.get('pb')!);
-      switch (request) {
+      switch (path) {
         case 'place': return this.#place(pb, lag, account?.history);
-        case 'getlist': return this.#getlist(pb, account?.history);
-        case 'createitem':
-        case 'deleteitem': return this.#item(pb, request, account?.history);
-        case 'create': return this.#create(pb, account?.history);
-        default: throw new Error(`asked for ${request}`);
+        case 'entitylist/getlist': return this.#getlist(pb, account?.history);
+        case 'entitylist/createitem': return this.#item(pb, 'createitem', account?.history);
+        case 'entitylist/deleteitem': return this.#item(pb, 'deleteitem', account?.history);
+        case 'entitylist/create': return this.#create(pb, account?.history);
+        case 'placeactions/writeaction': return this.#star(pb, account?.history);
+        default: throw new Error(`asked for ${path}`);
       }
     } catch (error) {
       this.violations.push(String(error));
@@ -309,23 +316,24 @@ export class FakeGoogle {
     this.#allow(`place ${fid}`);
     const { lists } = (history ?? this.history).findLast((h) => h.at <= this.#time.now() - lag)!;
     const bare = (type: number, name: string) => row(12, { 0: [type], 1: name, 3: 1, 11: 'x'.repeat(48) });
-    const rows = lists.map((l) => (history
+    const rows = lists.map((l) => (history && l.type !== 4
       ? row(18, {
           0: [l.type, l.id], 1: nameIn(l, this.language), 3: l.privacy, 5: l.places.size + l.others, 10: l.changed,
           11: 'x'.repeat(48), 16: l.emoji, 17: 'https://example.com/',
         })
-      : bare(l.type, l.name)));
-    const members = rows.filter((_, i) => history && lists[i]!.places.has(unsigned(fid).join())).map((r) => [r, 'FixtureMemberIdNotReal']);
-    rows.splice(3, 0, bare(4, 'Starred places'));
+      : bare(l.type, nameIn(l, this.language))));
+    const members = lists.flatMap((l, i) => (history && l.places.has(unsigned(fid).join())
+      ? [[rows[i], l.type === 4 ? 'STARRED' : 'FixtureMemberIdNotReal']]
+      : []));
     const block = row(23, { 15: members.length ? members : null, 18: rows });
-    return json(row(30, { 6: row(200, { 10: fid, 11: 'x', 25: block }) }));
+    return json(row(30, { 6: row(200, { 10: fid, 11: 'x', 18: addressOf(fid), 25: block }) }));
   }
 
   #getlist(pb: Tree, history: State[] | undefined): Reply {
     const id = leaf(pb, '1m', '1s');
     same(pb, { '1m': { '1s': id, '2e': '1', '3m': { '1e': '1' } }, '2e': '2', '3e': '2', '4i': String(PAGE) });
     this.#allow(`getlist ${id}`);
-    const list = history?.at(-1)!.lists.find((l) => l.id === id);
+    const list = history?.at(-1)!.lists.find((l) => l.id === id && l.type !== 4);
     if (!list) return json([null, null, [4, id]]);
     const places = [
       ...strangers.slice(0, list.others),
@@ -348,7 +356,7 @@ export class FakeGoogle {
     this.#allow(`${action} ${id} ${hi},${cid} ${lat} ${lng} ${name}`);
     if (!this.#accepts(token, action) || !history) return badToken;
     const { lists } = history.at(-1)!;
-    const list = lists.find((l) => l.id === id);
+    const list = lists.find((l) => l.id === id && l.type !== 4);
     const member = action === 'createitem';
     if (list && code !== codeOf(list)) throw new Error(`list of type ${list.type} sent as ${code}`);
     if (!list && member) return json([null, [4, id]]);
@@ -358,6 +366,21 @@ export class FakeGoogle {
       if (!list.locked) this.#change(history, this.#with(lists, id, { fid, lat, lng, name }, member), false);
     }
     return json([[row(13, { 2: name, 3: member ? '' : null, 8: [[1], signed([hi, cid])] })]]);
+  }
+
+  #star(pb: Tree, history: State[] | undefined): Reply {
+    const [token, fid, to, kei] = [leaf(pb, '1m', '1s'), leaf(pb, '2m', '3m', '1s'), leaf(pb, '2m', '8e'), leaf(pb, '3m', '1s')];
+    same(pb, { '1m': { '1s': token }, '2m': { '1e': '1', '3m': { '1s': fid, '2s': addressOf(fid) }, '8e': to }, '3m': { '1s': kei, '7e': '81' } });
+    if (to !== '0' && to !== '2') throw new Error(`star ${to}`);
+    const ids = unsigned(fid).join();
+    this.#allow(`writeaction ${STARRED.id} ${ids} ${to === '0'}`);
+    if (!/^FixtureSession\d{9}$/.test(kei)) throw new Error(`kEI ${kei}`);
+    if (!this.#accepts(token, 'writeaction') || !history) return badToken;
+    const { lists } = history.at(-1)!;
+    if (lists.find((l) => l.type === 4)!.places.has(ids) !== (to === '0')) {
+      this.#change(history, this.#with(lists, STARRED.id, { fid, lat: '', lng: '', name: '' }, to === '0'), false);
+    }
+    return json([0, null, [`http://maps.google.com/?cid=${unsigned(fid)[1]}`]]);
   }
 
   #create(pb: Tree, history: State[] | undefined): Reply {

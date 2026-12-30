@@ -24,7 +24,6 @@ Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** 
 
 ## Limits
 
-- Starred places isn't in the picker: how Google saves to it isn't known yet.
 - Dropped pins open Google's own menu.
 - It uses the same private requests as Google's page. If Google changes them, the picker says so and stops.
 

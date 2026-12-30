@@ -8,6 +8,7 @@
     "session": "0", 
     "createitem": "AMAact28FixtureTokenNotReal0000000:1798500000000", 
     "deleteitem": "AMAact26FixtureTokenNotReal0000000:1798500000000", 
-    "create": "AMAact27FixtureTokenNotReal0000000:1798500000000"
+    "create": "AMAact27FixtureTokenNotReal0000000:1798500000000", 
+    "writeaction": "AMAact02FixtureTokenNotReal0000000:1798500000000"
   }
 }

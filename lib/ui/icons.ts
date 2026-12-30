@@ -11,6 +11,7 @@ const KINDS: Record<List['kind'], readonly [color: string, path: string]> = {
   'want-to-go': ['rgb(20,108,46)', 'M5 3h8.6l.6 2H20v10h-6.6l-.6-2H7v8H5Z'],
   'travel-plans': ['rgb(0,104,118)', 'M8 6V3h8v3h5v14H3V6Zm2 0h4V5h-4ZM5 8v10h14V8Z'],
   'saved-places': ['rgb(0,104,118)', 'M5 3h14v18l-7-3-7 3Zm2 2v13l5-2.2 5 2.2V5Z'],
+  starred: ['rgb(148,87,0)', 'M12 17.3 18.2 21l-1.7-7L22 9.2l-7.2-.6L12 2 9.2 8.6 2 9.2 7.5 14l-1.7 7Z'],
   own: ['rgb(38,103,114)', 'M3 5h2v2H3Zm4 0h14v2H7Zm-4 6h2v2H3Zm4 0h14v2H7Zm-4 6h2v2H3Zm4 0h14v2H7Z'],
 };
 

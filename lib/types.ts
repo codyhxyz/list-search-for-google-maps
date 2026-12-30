@@ -21,7 +21,7 @@ export interface List {
   readonly name: string;
   /** null when Google does not report one. */
   readonly count: number | null;
-  readonly kind: 'favorites' | 'want-to-go' | 'travel-plans' | 'saved-places' | 'own';
+  readonly kind: 'favorites' | 'want-to-go' | 'travel-plans' | 'saved-places' | 'starred' | 'own';
   readonly emoji: string | null;
   readonly shared: boolean;
   /** Where the list opens on Google Maps. */

@@ -17,8 +17,8 @@ interface Row {
   turn: Promise<boolean>;
   at: number;
   /**
-   * What it left behind, for lists of 500 or more places, where getlist cannot tell. Null after an unclear answer:
-   * then a load shows Google's place answer, which can be up to 16 seconds out of date.
+   * What it left behind, for Starred and for lists of 500 or more places, where getlist cannot tell. Null after
+   * an unclear answer: then a load shows Google's place answer, which can be up to 16 seconds out of date.
    */
   member: boolean | null;
 }
@@ -46,7 +46,7 @@ export function createMapsApi(page: Document, fetcher: typeof fetch, now: () => 
     return { status: response.status, text: await response.text().catch(offline) };
   }
 
-  const getlist = async ({ fid, key }: Row) =>
+  const getlist = async ({ fid, key }: Row) => key === google.STARRED ? null :
     google.readMember(google.readBody(await get('/preview/entitylist/getlist', google.getlistPb(key))), key, fid);
 
   /** New tokens, and the proof that this account is still there. If it has signed out, Google serves the default one. */
@@ -61,7 +61,7 @@ export function createMapsApi(page: Document, fetcher: typeof fetch, now: () => 
   }
 
   async function send(action: google.Action, pb: string): Promise<unknown> {
-    const answer = await get(`/preview/entitylist/${action}`, pb);
+    const answer = await get(`/preview/${action}`, pb);
     if (answer.status === 400) tokens = undefined;
     return google.readBody(answer);
   }
@@ -76,7 +76,7 @@ export function createMapsApi(page: Document, fetcher: typeof fetch, now: () => 
       return true;
     }
     const keys = await (tokens && tokens.at > now() - TOKENS_LAST ? tokens.keys.catch(renew) : renew());
-    const action = member ? 'createitem' : 'deleteitem';
+    const action = member ? 'entitylist/createitem' : 'entitylist/deleteitem';
     const answer = await send(action, google.writePb(place, row.key, action, keys)).catch((error: MapsError) => error);
     if (member && at(answer, 0) === null && Array.isArray(at(answer, 1))) throw new MapsError('refused', action);
     const normal = typeof at(answer, 0, 0, 2) === 'string';
@@ -89,12 +89,23 @@ export function createMapsApi(page: Document, fetcher: typeof fetch, now: () => 
     return false;
   }
 
+  async function star(row: Row, member: boolean): Promise<boolean> {
+    // New tokens, as for a new list: there is no list ID that a wrong account would refuse.
+    const [keys, place] = await Promise.all([renew(), get('/preview/place', google.placePb(row.fid)).then(google.readBody)]);
+    const pb = google.starPb(place, row.fid, member, keys);
+    row.member = null;
+    const answer = await send('placeactions/writeaction', pb);
+    need(at(answer, 0) === 0 && typeof at(answer, 2, 0) === 'string', 'writeaction');
+    Object.assign(row, { at: now(), member });
+    return false;
+  }
+
   return {
     async load(place) {
       const started = now();
       const recent = (memory: { readonly at: number }) => memory.at > started - LAG;
       const ours = [...rows.values()].filter((row) => row.fid === place?.fid);
-      const reading = get('/preview/place', `!1m1!1s${place?.fid ?? LANDMARK}`);
+      const reading = get('/preview/place', google.placePb(place?.fid ?? LANDMARK));
       // Never tokens older than these lists: if the account has signed out since, the lists are the default account's.
       void renew();
       const checking = Promise.allSettled(ours.map((row) => row.turn)).then(() =>
@@ -113,13 +124,13 @@ export function createMapsApi(page: Document, fetcher: typeof fetch, now: () => 
       const row = rows.get(id) ?? { fid: place.fid, key, turn: Promise.resolve(true), at: -Infinity, member: null };
       rows.set(id, row);
       // One at a time, so a removal cannot overtake the save before it.
-      row.turn = row.turn.catch(() => true).then(() => write(row, place, member));
+      row.turn = row.turn.catch(() => true).then(() => (key === google.STARRED ? star(row, member) : write(row, place, member)));
       return row.turn;
     },
 
     async create(name) {
       // Always new tokens: a wrong account refuses a list ID it does not have, but would take a new list.
-      const answer = await send('create', google.createPb(name, await renew()));
+      const answer = await send('entitylist/create', google.createPb(name, await renew()));
       const list = google.readCreated(answer, name, account());
       created.unshift({ list, at: now() });
       return list;

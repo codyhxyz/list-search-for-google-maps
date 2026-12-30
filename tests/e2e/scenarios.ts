@@ -387,6 +387,22 @@ describe('the built extension on a fake Google Maps', { concurrency: 6 }, () => 
     await s.truth(BOOKS.fid, 'Ramen');
   });
 
+  scene('23 star, reopen while Google still gives old answers, and take the star away', books, async (s) => {
+    const STARRED = 'Starred places (en-US)';
+    s.google.usual = { ...s.google.usual, lag: 16_000 };
+    await open(s);
+    await save(s, STARRED);
+    await s.shot('23-starred');
+    await s.key('Escape');
+    await s.shut();
+    await open(s);
+    await s.truth(BOOKS.fid, STARRED);
+    await s.click(STARRED);
+    await s.click('Remove');
+    await s.see(`Removed from ${STARRED}`);
+    await s.truth(BOOKS.fid);
+  });
+
   scene('15 a place that was added elsewhere is not removed without asking', books, async (s) => {
     await open(s);
     await make(s, 'offline');
@@ -480,14 +496,14 @@ describe('the built extension on a fake Google Maps', { concurrency: 6 }, () => 
 scene('13 typing among 1,000 lists', books, async (s) => {
   await s.page.evaluate(`frames = []; new PerformanceObserver((l) => frames.push(...l.getEntries())).observe({ type: 'event', durationThreshold: 16 })`);
   await open(s);
-  await s.see('1,005 lists');
+  await s.see('1,006 lists');
   await s.shot('13-many');
   await s.page.keyboard.type('list number 99', { delay: 80 });
   await s.see('Trip list number 99 ');
   for (let i = 0; i < 14; i++) await s.page.keyboard.press('Backspace', { delay: 80 });
-  await s.see('1,005 lists');
+  await s.see('1,006 lists');
   await s.page.waitForTimeout(100);
   const slow = await s.page.evaluate<number[]>(`frames.filter((e) => /key|input/.test(e.name)).map((e) => e.duration)`);
-  console.log(`1,005 lists, 28 keys: the slowest took ${Math.max(16, ...slow)} ms from the key to the painted screen`);
+  console.log(`1,006 lists, 28 keys: the slowest took ${Math.max(16, ...slow)} ms from the key to the painted screen`);
   assert.ok(Math.max(0, ...slow) <= 100, `slow keys: ${slow.join(', ')} ms`);
 }, { lists: [...LISTS, ...Array.from({ length: 1000 }, (_, i) => trueList(3, `Fixture${i}`, `Trip list number ${i} `, -i, { others: i }))] });

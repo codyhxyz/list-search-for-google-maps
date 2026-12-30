@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated:** December 29, 2026
+**Last updated:** December 30, 2026
 
 List Search for Google Maps is a Chrome extension that opens a searchable picker over your Google Maps lists when you save a place.
 
@@ -16,6 +16,7 @@ To show your lists and save to them, the extension handles:
 - **Your lists**: their names and details, and which of them contain that place. Google Maps sends these when the picker opens, along with other details of the place, including any note you wrote on it. The extension ignores those.
 - **Codes from the Maps page.** Every change to a list has to include a code that Google puts in the Maps page. The extension downloads a copy of the Maps page from Google when the picker opens and reads the codes from it. It also reads which of your signed-in Google accounts the tab is using, as a number such as 0 or 1. Both are sent only to Google Maps, as Google's own page does.
 - **The contents of a list you change.** Before a save, after a removal, and when you reopen the picker soon after a change, the extension asks Google Maps for that list to check whether the place is in it. The answer also includes the list's other places, your notes on them, and its owner's name and photo address. The extension looks only for the one place and discards the rest.
+- **The address of a place you star.** Starred places works differently from other lists: each change has to include the place's name and address. The extension asks Google Maps for them and sends them back with the change.
 - **What you type.** Searching happens inside your tab. If you create a list, its name is sent to Google Maps, because that is where the list is made.
 
 ## Where requests go

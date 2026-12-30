@@ -9,7 +9,15 @@ const TYPES: Readonly<Record<number, readonly [kind: List['kind'], code: number]
   7: ['travel-plans', 5],
   8: ['saved-places', 6],
 };
-const TOKENS = { createitem: 28, deleteitem: 26, create: 27 } as const;
+/** Starred places is no list to Google's list requests: it has no ID, and a request of its own. */
+export const STARRED = '4:' as ListKey;
+/** By the path of a write: where its token is. */
+const TOKENS = {
+  'entitylist/createitem': 28,
+  'entitylist/deleteitem': 26,
+  'entitylist/create': 27,
+  'placeactions/writeaction': 2,
+} as const;
 export type Action = keyof typeof TOKENS;
 export type Answer = { readonly status: number; readonly text: string };
 /** What a page's scripts give for writing. */
@@ -67,6 +75,12 @@ function token({ tokens }: Keys, action: Action): string {
 const idOf = (key: ListKey): string => key.slice(2);
 const pair = (fid: string): string[] => fid.split(':').map((hex) => String(BigInt(hex)));
 
+function session({ kei }: Keys): string {
+  need(kei !== undefined, 'no kEI');
+  return `!1s${encode(kei)}!7e81`;
+}
+
+export const placePb = (fid: string): string => `!1m1!1s${fid}`;
 export const getlistPb = (key: ListKey): string => `!1m4!1s${encode(idOf(key))}!2e1!3m1!1e1!2e2!3e2!4i500`;
 
 export function writePb({ fid, lat, lng, name }: Place, key: ListKey, action: Action, keys: Keys): string {
@@ -77,19 +91,28 @@ export function writePb({ fid, lat, lng, name }: Place, key: ListKey, action: Ac
 }
 
 export function createPb(name: string, keys: Keys): string {
-  need(keys.kei !== undefined, 'no kEI');
-  return `!3s${encode(name)}!5m3!1s${encode(keys.kei)}!7e81!28e2!9s${token(keys, 'create')}`;
+  return `!3s${encode(name)}!5m3${session(keys)}!28e2!9s${token(keys, 'entitylist/create')}`;
 }
 
-/** Null without an ID: such a list cannot be written. */
+/** @param place what Google answers about the place */
+export function starPb(place: unknown, fid: string, member: boolean, keys: Keys): string {
+  const address = at(place, 6, 18);
+  need(typeof address === 'string' && address !== '', 'name and address of a place');
+  return `!1m1!1s${token(keys, 'placeactions/writeaction')}` +
+    `!2m5!1e1!3m2!1s${fid}!2s${encode(address)}!8e${member ? 0 : 2}!3m2${session(keys)}`;
+}
+
+/** Null for a list that cannot be written: one without an ID. */
 function identify(type: unknown, id: unknown, user: string): Pick<List, 'key' | 'kind' | 'url'> | null {
   need(typeof type === 'number', 'list without a type');
-  if (id === null || id === undefined) return null;
+  const url = (path: string) => `https://www.google.com/maps/${path}${user === '0' ? '' : `?authuser=${user}`}`;
+  if (id === null || id === undefined) {
+    return type === 4 ? { kind: 'starred', key: STARRED, url: url('@/data=!4m2!11m1!3e4') } : null;
+  }
   need(typeof id === 'string' && id !== '', 'list ID');
   // Types nobody has seen yet, perhaps followed lists. If Google refuses such a write, its row says so.
   const [kind, code] = TYPES[type] ?? ['own', 1];
-  const url = `https://www.google.com/maps/placelists/list/${encodeURIComponent(id)}`;
-  return { kind, key: `${code}:${id}` as ListKey, url: user === '0' ? url : `${url}?authuser=${user}` };
+  return { kind, key: `${code}:${id}` as ListKey, url: url(`placelists/list/${encodeURIComponent(id)}`) };
 }
 
 export function readPlace(body: unknown, user: string): { lists: List[]; memberOf: Set<ListKey> } {
@@ -99,12 +122,16 @@ export function readPlace(body: unknown, user: string): { lists: List[]; memberO
   const lists = rows.flatMap((row: unknown) => {
     const known = identify(at(row, 0, 0), at(row, 0, 1), user);
     if (!known) return [];
-    const [name, privacy, count, changed, emoji] = [1, 3, 5, 10, 16].map((i) => at(row, i));
+    // Starred has no count, time or emoji. Google shows it last.
+    const [name, privacy, count, changed, emoji] = known.key === STARRED
+      ? [at(row, 1), at(row, 3), null, -Infinity, '']
+      : [1, 3, 5, 10, 16].map((i) => at(row, i));
     need(typeof name === 'string' && typeof emoji === 'string' && typeof changed === 'number', 'name, emoji or time of a list');
     need(typeof privacy === 'number' && (typeof count === 'number' || count === null), 'privacy or count of a list');
     return [{ changed, list: { ...known, name, count, emoji: emoji || null, shared: privacy !== 1 } }];
   });
-  if (!lists.length) throw new MapsError('signed-out', 'no list has an ID');
+  // Starred shows up signed out too.
+  if (lists.every(({ list }) => list.key === STARRED)) throw new MapsError('signed-out', 'no list has an ID');
   return {
     lists: lists.sort((a, b) => b.changed - a.changed).map(({ list }) => list),
     memberOf: new Set(entries?.flatMap((e: unknown) => identify(at(e, 0, 0, 0), at(e, 0, 0, 1), user)?.key ?? [])),

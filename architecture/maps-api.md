@@ -1,8 +1,8 @@
 # Google Maps saved lists: the API contract
 
-From one signed-in desktop session on 2026-12-29 (one account, English, US). Every write went to one private test list, since deleted.
+From one signed-in desktop session on 2026-12-29 (one account, English, US). Every write went to one private test list, since deleted. On 2026-12-30, in the same account, Google's own menu starred one place and took the star away again, while we read what it sent: [Starred places](#starred-places).
 
-**[V]** verified live that day. **[I]** inferred, not tested. Shapes use `_` for null.
+**[V]** verified live. **[I]** inferred, not tested. Shapes use `_` for null.
 
 ## What the builders must know first
 
@@ -11,7 +11,7 @@ From one signed-in desktop session on 2026-12-29 (one account, English, US). Eve
 3. **Membership is out of date for up to 16 s after a write.** For 30 s after our write, ask `getlist` about that list on every load, including after the picker is closed and reopened. Rely on memory only where `getlist` cannot tell. [V]
 4. **A wrong account number is not refused.** Google silently uses the default account. [V] So it probably does the same once the tab's account has signed out. [I] Before writing, compare the `QrtxK` of a `GET /maps?authuser=<n>` at most 5 minutes old with the open page's.
 5. **Ask `getlist` before every write.** If nothing is left to do, send nothing: saving again might wipe the note, and an undo would remove what we never added. [I]
-6. **Writing to a built-in list has never been tested**, and no request for Starred places is known.
+6. **Writing to a built-in list has never been tested**, and neither has our own form of the request for [Starred places](#starred-places).
 
 ## Every request
 
@@ -26,7 +26,7 @@ From one signed-in desktop session on 2026-12-29 (one account, English, US). Eve
 
 ## Tokens
 
-Each write needs its own token: 48 characters, 34 then `:` then a 13-digit time in ms. It goes at the **top level** of `pb`, not inside a group. [V]
+Each write needs its own token: 48 characters, 34 then `:` then a 13-digit time in ms. It goes at the **top level** of `pb`, not inside a group, except for a star. [V]
 
 | Action | Index | Field |
 |---|---|---|
@@ -35,10 +35,11 @@ Each write needs its own token: 48 characters, 34 then `:` then a 13-digit time 
 | `create` | 27 | `!9s` |
 | `delete` (list) | 25 | `!3s` |
 | `updateitem` (note) | 30 | `!4s` |
+| `writeaction` (star) | 2 | `!1m1!1s` |
 
 - **Where:** an inline script contains `APP_OPTIONS=[…]`, valid JSON with 104 entries. The tokens are in `[28][index]`. A content script can read this from the script's text. [V] We do not: always take tokens from `GET /maps`, never from the open page.
 - Cut the array out by matching brackets while skipping strings, then `JSON.parse` it. [V]
-- `GET /maps?authuser=<n>` (223 KB) carries the same array with new tokens, and those work too. [V] Ask for them with every load, check their `QrtxK`, use them for 5 minutes at most, and drop them after a 400. A new list always needs new ones: it carries no list ID that a wrong account would refuse.
+- `GET /maps?authuser=<n>` (223 KB) carries the same array with new tokens, and those work too. [V] Ask for them with every load, check their `QrtxK`, use them for 5 minutes at most, and drop them after a 400. A new list and a star always need new ones: they carry no list ID that a wrong account would refuse.
 - Unknown: whether a token works for only one account. Do not count on it.
 - A missing, made-up or wrong-action token gives **400** with an HTML page. The 48-character strings in the place response are not write tokens. [V]
 - Lifetime is unknown; 7 minutes old still worked. Maps rarely reloads, so tokens can get old. The indexes may change when Google ships a new build. [I]
@@ -72,6 +73,7 @@ The current place is the `!3m` group directly inside the top-level `!4m` group. 
 |---|---|
 | `[6][9]` | `[_,_,lat,lng]` |
 | `[6][10]`, `[6][11]` | feature ID, name |
+| `[6][18]` | name and address in one text, such as `Lantern Street Books, 12 Lantern St, …`; a star repeats it |
 | `[6][25][18]` | every list |
 | `[6][25][15]` | lists holding this place, or null |
 
@@ -173,6 +175,22 @@ No 429, CAPTCHA or "unusual traffic" page appeared, so their form is unknown.
 
 The place count catches up sooner, about 1.2 s. Extra URL parameters do not help. [V]
 
+## Starred places
+
+Not a list to the requests above: it has no ID, so `getlist` and `createitem` cannot name it. A star is a GET to `/maps/preview/placeactions/writeaction`. The page's inline scripts name that path too. As Google sends it: [V]
+
+```
+!1m1!1s<token 2>
+!2m5!1e1!3m2!1s<fid>!2s<text at [6][18]>!8e<0 star, 2 take the star away>
+!3m5!1s<kEI>:<n>!2s<click log>!4m1!2i<n>!7e81
+```
+
+- **We send `!3m2!1s<kEI>!7e81` as the last group**, without the click log, which only Google's page has. Not tested. [I] The list requests work without their session block.
+- Answer, the same for both: `[0,_,["http://maps.google.com/?cid=<second half of the ID, in decimal>"]]`. [V] No refusal was seen, so anything but a 0 and a link is an unknown answer.
+- Membership: `[6][25][15]` holds `[<the Starred row>,"STARRED"]`. [V] It was right at the first look, about 3.5 s after each write. [V] Longer delays, as for lists, were not ruled out.
+- So nothing can confirm a star at once. We take Google's normal answer as proof, and remember it for 30 s, as for a list too long for `getlist`.
+- Starring a starred place again was not tested.
+
 ## Notes
 
 - Removing a place **destroys its note**. Saving it again gives an empty note. [V]
@@ -263,7 +281,7 @@ In `tests/fixtures/`. Array positions are real. Names, IDs, tokens and places ar
 |---|---|
 | `place-unsaved`, `place-saved-in-two` | second one has a note on "Want to go"; two entries at once is inferred |
 | `place-unknown`, `place-signed-out` | no list block; rows without IDs (the fifth row is inferred) |
-| `create`, `createitem`, `deleteitem` | success |
+| `create`, `createitem`, `deleteitem`, `writeaction` | success |
 | `createitem-unknown-list`, `createitem-incomplete-item` | 200, but not saved |
 | `getlist-with-place`, `getlist-without-place`, `getlist-unknown-list` | for confirming; the empty form is partly inferred |
 | `error-refused-token` | status and body; only the opening tags are real |

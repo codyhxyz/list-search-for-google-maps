@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { createMapsApi } from '../lib/maps/api';
 import { MapsError, type List, type ListKey, type MapsApi, type Place, type Snapshot } from '../lib/types';
 import {
-  calm, FakeGoogle, kindOf, nameIn, OWNER, readPb, trueList, unsigned, wire, type Fault, type Plan, type State, type Time,
+  calm, FakeGoogle, kindOf, nameIn, OWNER, readPb, STARRED, trueList, unsigned, wire, type Fault, type Plan, type State, type Time,
 } from './fake-google';
 import created from './fixtures/create.json';
 import createitem from './fixtures/createitem.json';
@@ -22,6 +22,7 @@ import signedOut from './fixtures/place-signed-out.json';
 import unknownPlace from './fixtures/place-unknown.json';
 import unsaved from './fixtures/place-unsaved.json';
 import urls from './fixtures/urls.json';
+import writeaction from './fixtures/writeaction.json';
 
 const LANDMARK = '0x808580668e8f3159:0x6cf7a313d6a53ec7';
 const books: Place = { fid: '0x80aa11bb22cc33dd:0xf0e1d2c3b4a59687', lat: '40.1234567', lng: '-75.7654321', name: 'Lantern Street Books' };
@@ -88,7 +89,8 @@ const pageOf = (url: string, scripts: readonly string[], language = 'en-US') => 
   Object.defineProperty(page, 'URL', { value: url });
   return { page: page as unknown as Document, add };
 };
-const idIn = (list: List) => /\/list\/([^/?]+)/.exec(list.url)![1]!;
+const STARS = 'https://www.google.com/maps/@/data=!4m2!11m1!3e4';
+const idIn = ({ url }: List) => (url.startsWith(STARS) ? STARRED.id : /\/list\/([^/?]+)/.exec(url)![1]!);
 
 const fetchFrom = (google: FakeGoogle): typeof fetch => (input, init) =>
   new Promise((resolve, reject) => {
@@ -174,7 +176,7 @@ class Tab {
     // A load that failed may leave its other reads behind.
     if (action === 'place') return this.#asked.has(request);
     if (!this.#asked.get(request)) return false;
-    if (action === 'createitem' || action === 'deleteitem') {
+    if (action !== 'create') {
       const row = this.#rows.get(`${id} ${ids}`)!;
       row.sent++;
       const fid = ids!.split(',').map((n) => `0x${BigInt(n).toString(16)}`).join(':');
@@ -247,14 +249,17 @@ class Tab {
       for (const list of snapshot.lists) {
         const id = idIn(list);
         this.keys.set(id, list.key);
-        const known = [...this.#states(from - 30_000), ...this.google.history.filter((h) => h.at > from - 30_000)];
+        // A new list is remembered for 30 s from the answer, which can come 10 s after Google made it.
+        const known = [...this.#states(from - 30_000), ...this.google.history.filter((h) => h.at > from - 40_000)];
         const truth = known.flatMap((h) => h.lists).find((l) => l.id === id);
         const is = [list.name, list.kind, list.emoji, list.shared, list.url];
         const should = truth && [nameIn(truth, this.language), kindOf(truth), truth.emoji || null, truth.privacy !== 1,
-          `https://www.google.com/maps/placelists/list/${id}${this.user === '0' ? '' : `?authuser=${this.user}`}`];
+          `${id === STARRED.id ? STARS : `https://www.google.com/maps/placelists/list/${id}`}${this.user === '0' ? '' : `?authuser=${this.user}`}`];
         if (JSON.stringify(is) !== JSON.stringify(should)) this.broken.push(`${JSON.stringify(is)} should be ${JSON.stringify(should)}`);
         // A write that began after this load may or may not be in it.
         if (!place || !now!.lists.some((l) => l.id === id) || this.#row(place, id).call > call) continue;
+        // Signed out beside others, the default account's Starred looks the same as ours. No write gets through then.
+        if (id === STARRED.id && !this.google.signedIn) continue;
         const reach = this.google.signedIn ? this.#reach(id, place, from) : 0;
         if (!this.#held(id, place.fid, from - reach).has(snapshot.memberOf.has(list.key))) this.broken.push(`load at ${from} is wrong about ${id}`);
       }
@@ -275,8 +280,12 @@ class Tab {
       const alone = row.elsewhere < began;
       return { sent, alone, held: this.#held(id, place.fid, alone ? clock.now() : began) };
     };
+    const ids = unsigned(place.fid).join();
+    // A star first asks for the place.
+    if (id === STARRED.id) this.#asked.set(`place ${place.fid}`, this.#asked.get(`place ${place.fid}`) ?? 0);
     this.#track(
-      `${member ? 'createitem' : 'deleteitem'} ${id} ${unsigned(place.fid).join()} ${place.lat} ${place.lng} ${place.name}`,
+      id === STARRED.id ? `writeaction ${id} ${ids} ${member}`
+        : `${member ? 'createitem' : 'deleteitem'} ${id} ${ids} ${place.lat} ${place.lng} ${place.name}`,
       () => this.api.write(place, this.keys.get(id)!, member),
       (already) => {
         const { sent, alone, held } = over(false);
@@ -376,7 +385,7 @@ const next = fc.oneof(
 const row = {
   place: fc.constantFrom(0 as const, 0 as const, 0 as const, 1 as const),
   list: fc.oneof(
-    fc.constantFrom('cafeFixture', 'cafeFixture', 'hugeFixture', 'edgeFixture'),
+    fc.constantFrom('cafeFixture', 'cafeFixture', 'hugeFixture', 'edgeFixture', STARRED.id),
     fc.constantFrom(...[...lists, ...defaultLists].map((l) => l.id)),
     fc.nat(1),
   ),
@@ -662,8 +671,9 @@ describe('an account that has signed out', () => {
     expect(tab.keys.has('theirFixture')).toBe(true);
     tab.write(books, 'theirFixture', true);
     tab.write(books, 'theirFavFixture', false);
+    tab.write(books, STARRED.id, true);
     await tab.rest();
-    expect(tab.failures.slice(3).map((e) => e.failure)).toEqual(['changed', 'changed']);
+    expect(tab.failures.slice(3).map((e) => e.failure)).toEqual(['changed', 'changed', 'changed']);
     tab.check();
   });
 });
@@ -793,6 +803,43 @@ describe('a list too long for one getlist answer', () => {
   );
 });
 
+describe('Starred places', () => {
+  const starred = async (tab: Tab, lag = 16_000) => {
+    let member: boolean | undefined;
+    tab.google.plans = [{ ...calm, lag }];
+    tab.load(books, ({ memberOf }) => { member = memberOf.has(tab.keys.get(STARRED.id)!); });
+    await tab.rest();
+    return member;
+  };
+
+  test('take new tokens for every star, and are right before Google says so', async () => {
+    const tab = await ready();
+    for (const member of [true, false]) {
+      tab.google.log.length = 0;
+      tab.write(books, STARRED.id, member);
+      await tab.rest();
+      expect(tab.google.log).toEqual(['page', 'place', 'writeaction']);
+      expect(await starred(tab)).toBe(member);
+    }
+    expect(tab.results).toEqual([false, false]);
+    tab.check();
+  });
+
+  test('after an unclear star, show what Google shows', async () => {
+    const tab = await ready();
+    tab.write(books, STARRED.id, true);
+    await tab.rest();
+    await tab.wait(17_000);
+    tab.google.plans = [calm, calm, fail('answer lost')];
+    tab.write(books, STARRED.id, false);
+    await tab.rest();
+    expect(tab.failures.map((e) => e.failure)).toEqual(['offline']);
+    expect(await starred(tab)).toBe(true);
+    expect(await starred(tab, 0)).toBe(false);
+    tab.check();
+  });
+});
+
 // Races too exact for random sessions to meet often. Tab.load compares each answer with the truth.
 describe('a load', () => {
   const late = { ...calm, lag: 16_000 };
@@ -900,7 +947,7 @@ describe('fixtures', () => {
     const files = readdirSync(new URL('./fixtures/', import.meta.url)).toSorted();
     expect(files).toEqual(['create.json', 'createitem-incomplete-item.json', 'createitem-unknown-list.json', 'createitem.json',
       'deleteitem.json', 'error-refused-token.json', 'getlist-unknown-list.json', 'getlist-with-place.json', 'getlist-without-place.json',
-      'page-scripts.json', 'place-saved-in-two.json', 'place-signed-out.json', 'place-unknown.json', 'place-unsaved.json', 'urls.json']);
+      'page-scripts.json', 'place-saved-in-two.json', 'place-signed-out.json', 'place-unknown.json', 'place-unsaved.json', 'urls.json', 'writeaction.json']);
   });
 
   test('places', async () => {
@@ -914,6 +961,7 @@ describe('fixtures', () => {
       ['Empty list', 'own', 0, null, false],
       ['Favorites', 'favorites', 4, null, false],
       ['Travel plans', 'travel-plans', 5, null, false],
+      ['Starred places', 'starred', null, null, false],
     ]);
     expect(two.lists[0]!.url).toBe('https://www.google.com/maps/placelists/list/cafeFixtureListIdNotRe');
     expect(two.lists.filter((l) => two.memberOf.has(l.key)).map((l) => l.name)).toEqual(['Coffee to try', 'Want to go']);
@@ -950,6 +998,36 @@ describe('fixtures', () => {
       key: '1:newlFixtureListIdNotRe', name: 'Tea', count: 0, kind: 'own', emoji: null, shared: false,
       url: 'https://www.google.com/maps/placelists/list/newlFixtureListIdNotRe',
     });
+  });
+
+  test('stars', async () => {
+    const star = '4:' as ListKey;
+    const { expect: tokens, scripts } = pageScripts;
+    const { api, asked, pb } = scripted(unsaved, writeaction, savedInTwo, writeaction);
+    expect([await api.write(books, star, true), await api.write(books, star, false)]).toEqual([false, false]);
+    expect([1, 3].map((i) => asked[i]!.pathname)).toEqual(Array(2).fill('/maps/preview/placeactions/writeaction'));
+    expect([1, 3].map(pb)).toEqual(['0', '2'].map((to) => ({
+      '1m': { '1s': tokens.writeaction },
+      '2m': { '1e': '1', '3m': { '1s': books.fid, '2s': 'Lantern Street Books, 12 Lantern St, Springfield, PA 19000' }, '8e': to },
+      '3m': { '1s': /kEI='(.*?)'/.exec(scripts[0]!)![1], '7e': '81' },
+    })));
+
+    const [, , link] = writeaction;
+    for (const odd of [[], [0], [0, null, null], [0, null, []], [1, null, link], ['0', null, link], [null, null, link], [null, [4, '']], createitem, refusedToken]) {
+      expect(await why(scripted(unsaved, odd).api.write(books, star, true)), JSON.stringify(odd)).toBe('changed');
+    }
+    for (const address of [null, '', 7]) {
+      const place: any = structuredClone(unsaved);
+      place[6][18] = address;
+      const { api, asked } = scripted(place, writeaction);
+      expect([await why(api.write(books, star, true)), asked.length]).toEqual(['changed', 1]);
+    }
+
+    const place: any = structuredClone(savedInTwo);
+    place[6][25][15].push([place[6][25][18].find((row: any) => row[0][0] === 4), 'STARRED']);
+    const { lists, memberOf } = await scripted(place).api.load(books);
+    expect(lists.filter((l) => memberOf.has(l.key)).map((l) => l.name)).toEqual(['Coffee to try', 'Want to go', 'Starred places']);
+    expect(lists.at(-1)).toMatchObject({ key: star, url: 'https://www.google.com/maps/@/data=!4m2!11m1!3e4' });
   });
 
   test('every place URL is sent as it was read', async () => {

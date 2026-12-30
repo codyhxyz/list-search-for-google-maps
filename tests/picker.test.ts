@@ -46,7 +46,7 @@ const listArb = (i: number): fc.Arbitrary<List> =>
     key: fc.constant(`key${i}` as ListKey),
     name: fc.oneof(fc.array(word, { minLength: 1, maxLength: 4 }).map((words) => words.join(' ')), fc.string({ unit: 'grapheme' })),
     count: fc.option(fc.nat(2000)),
-    kind: fc.constantFrom('favorites', 'want-to-go', 'travel-plans', 'saved-places', 'own'),
+    kind: fc.constantFrom('favorites', 'want-to-go', 'travel-plans', 'saved-places', 'starred', 'own'),
     emoji: fc.option(fc.constantFrom('🍜', '🏕️')),
     shared: fc.boolean(),
     url: fc.constant(`https://www.google.com/maps/placelists/list/${i}`),
