@@ -7,7 +7,7 @@ Type part of a name and press Enter. Words can be in any order, and accents don'
 • Any list, by name: Alt+P on Google Maps finds and opens one. On a Mac, Option+P.
 • Alt+S saves the place you're looking at. On a Mac, Option+S.
 
-It works on www.google.com/maps in Chrome on a computer. Starred places and dropped pins still use Google's own menu, which is always one click away.
+It works on www.google.com/maps in Chrome on a computer. Dropped pins still open Google's own menu, and Starred places isn't among the lists yet.
 
 There is no server, no analytics and no storage. The extension talks only to Google Maps, from your own tab. The source code is public: https://github.com/codyhxyz/list-search-for-google-maps
 

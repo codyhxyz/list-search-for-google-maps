@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
-import { onSavePress, openGoogleMenu, placeFromUrl } from '../lib/page';
+import { onSavePress, placeFromUrl } from '../lib/page';
 import urls from './fixtures/urls.json';
 
 const FERRY = 'https://www.google.com/maps/place/Ferry+Building/@37.7954425,-122.3936136,756m/data=!3m2!1e3!4b1!4m6!3m5!1s0x808580668e8f3159:0x6cf7a313d6a53ec7!8m2!3d37.7954425!4d-122.3936136!16zL20vMDV2dnds?hl=de&entry=ttu';
@@ -124,26 +124,5 @@ describe('onSavePress', () => {
 
   it('stops listening when aborted', () => {
     expect(press('13535;x', { stop: true })).toEqual(untouched);
-  });
-});
-
-describe('openGoogleMenu', () => {
-  it('clicks the first visible Save or Saved button, and our own listener lets that click through', () => {
-    const states = ['', 'display: none', 'visibility: hidden'];
-    const logs = ['13535;x', '279285;x', '135350;x'];
-    const kinds = logs.flatMap((jslog) => states.map((style) => ({ jslog, style, works: jslog !== logs[2] && style === '' })));
-    for (const a of kinds) for (const b of kinds) {
-      document.body.innerHTML = [a, b].map((k) => `<div style="${k.style}"><button jslog="${k.jslog}"></button></div>`).join('');
-      const clicked: number[] = [];
-      const take = vi.fn(() => true);
-      const ours = new AbortController();
-      onSavePress(window, take, ours.signal);
-      document.querySelectorAll('button').forEach((el, i) => el.addEventListener('click', () => clicked.push(i)));
-      const first = [a, b].findIndex((k) => k.works);
-      expect(openGoogleMenu(document), JSON.stringify([a, b])).toBe(first >= 0);
-      expect(clicked).toEqual(first >= 0 ? [first] : []);
-      expect(take).not.toHaveBeenCalled();
-      ours.abort();
-    }
   });
 });

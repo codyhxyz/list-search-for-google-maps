@@ -6,7 +6,7 @@
 import fc from 'fast-check';
 import { expect, test, vi } from 'vitest';
 import * as machine from '../lib/machine';
-import type { Effect, Event, Mode, Row, State } from '../lib/machine';
+import type { Change as Undoable, Effect, Event, Mode, Row, State } from '../lib/machine';
 import type { Failure, List, ListKey } from '../lib/types';
 
 vi.mock('../lib/search', () => ({
@@ -33,6 +33,8 @@ interface Config {
   readonly queries?: readonly string[];
   /** How many lists the user changes elsewhere, such as on a phone, each once and at any moment. */
   readonly outside?: number;
+  /** The time that a change is announced for can run out. Without this, invariant 11 is not checked. */
+  readonly clock?: true;
   /** The one bound on what can pile up: undoable changes. */
   readonly undo: number;
 }
@@ -55,6 +57,8 @@ interface World {
   /** The newest one, if unanswered. Older ones may still answer at any time, which must do nothing. */
   readonly load: Load | null;
   readonly create: { readonly name: string; readonly applied: boolean } | null;
+  /** The changes whose time is running. */
+  readonly timers: readonly Undoable[];
   // What an observer remembers, kept apart from the machine's own bookkeeping.
   /** Every change the user made that still stands or is being undone, oldest first. */
   readonly changes: readonly Change[];
@@ -118,7 +122,7 @@ function userEvents(s: State, cfg: Config): Event[] {
   if (on('move')) events.push({ t: 'move', by: 1 }, { t: 'move', by: -1 });
   if (on('compose-name')) events.push({ t: 'compose-name', text: ' z ' });
   for (const text of cfg.queries ?? []) events.push({ t: 'query', text });
-  for (const t of ['confirm', 'back', 'undo', 'compose', 'compose-submit', 'reload', 'google', 'close'] as const) {
+  for (const t of ['confirm', 'back', 'undo', 'compose', 'compose-submit', 'reload', 'close'] as const) {
     if (on(t)) events.push({ t });
   }
   return events;
@@ -128,6 +132,7 @@ function moves(w: World, cfg: Config): Move[] {
   const out: Move[] = [];
   const failures = cfg.failures ?? ['offline', 'refused'];
   for (const event of userEvents(w.s, cfg)) out.push({ label: `user: ${JSON.stringify(event)}`, world: w, event });
+  if (cfg.clock) for (const change of w.timers) out.push({ label: `clock: ${change.key} was up long enough`, world: w, event: { t: 'seen', change } });
   for (const write of w.writes) {
     const { k, member, applied, already } = write;
     const key = keyOf(k);
@@ -228,7 +233,7 @@ function asked(w: World, e: Event): Asked {
   }
 }
 
-const FROM_GOOGLE: readonly Event['t'][] = ['loaded', 'load-failed', 'wrote', 'write-failed', 'created', 'create-failed'];
+const NOT_THE_USER: readonly Event['t'][] = ['loaded', 'load-failed', 'wrote', 'write-failed', 'created', 'create-failed', 'seen'];
 const wants = (s: State) => s.lists.map((l) => `${l.key}${s.rows.get(l.key)!.want ? '+' : '-'}`).sort().join(' ');
 
 /** Runs one move through the machine and returns the next world, or throws a Violation. */
@@ -241,7 +246,7 @@ function step(w: World, move: Move, cfg: Config, update: Machine['update']): Wor
     must(!effects.length && sameState(s, before), 3, 'believed an outdated load');
     return w;
   }
-  const fromUser = !FROM_GOOGLE.includes(e.t);
+  const fromUser = !NOT_THE_USER.includes(e.t);
   const row = (k: number): Row | undefined => s.rows.get(keyOf(k));
   const is = <T extends Effect['t']>(t: T) => effects.filter((x): x is Extract<Effect, { t: T }> => x.t === t);
   const sent = (k: number) => is('write').some((x) => x.key === keyOf(k));
@@ -255,9 +260,6 @@ function step(w: World, move: Move, cfg: Config, update: Machine['update']): Wor
 
   // 7, 8, 4: things no event may do.
   must(before.open || !s.open, 7, 'a closed picker opened again');
-  const handsOver = e.t === 'google' && before.mode.tag === 'save' && before.open;
-  must(is('google-menu').length === (handsOver ? 1 : 0), 7, "opened Google's menu at the wrong time");
-  if (handsOver) must(sameState(s, update(before, { t: 'close' })[0]), 7, 'google does not close like close');
   if (!before.open && fromUser) must(!effects.length && sameState(s, before), 7, 'a closed picker reacted to the user');
   if (before.mode.tag === 'find') must(!is('write').length && !is('create').length, 8, 'find mode wrote');
   must(!is('toast').length || !s.open, 4, 'toasted while the picker is open');
@@ -421,13 +423,30 @@ function step(w: World, move: Move, cfg: Config, update: Machine['update']): Wor
     else if (c.undoing) changes = replace(changes, at, { ...c, undoing: false });
   }
 
+  // 11
+  if (e.t === 'seen') {
+    const only = before.undo.map((u) => (u === e.change ? { ...u, seen: true } : u));
+    must(!effects.length && sameState(s, { ...before, undo: only }), 11, 'time running out did more than silence one change');
+  }
+  const running = cfg.clock ? [...w.timers.filter((c) => e.t !== 'seen' || c !== e.change), ...is('linger').map((x) => x.change)] : [];
+  const timers = running.filter((c) => s.undo.includes(c));
+  for (const change of running) {
+    if (timers.includes(change)) continue;
+    const [late, more] = update(s, { t: 'seen', change });
+    must(!more.length && sameState(late, s), 11, 'the time of a change that is gone still did something');
+  }
+  const said = machine.standing(s);
+  const over = said && s.open && row(indexOf(said.key))!.writing === null;
+  if (over && cfg.clock) must(said.seen || timers.includes(said), 11, `${said.key} stays announced`);
+  must(is('linger').every((x) => over && x.change === said && !said.seen), 11, 'started the time of something else');
+
   // 10
   const visible = visibleKeys(s);
   must(s.cursor === null ? !visible.length : visible.includes(s.cursor), 10, `cursor on ${s.cursor}, visible: ${visible}`);
   if (e.t === 'query' && before.open) must(s.cursor === (visible.find((key) => !s.rows.get(key)!.want) ?? visible[0] ?? null), 10, 'cursor is not on the first list to add to');
 
   const { google, outside, foreign } = move.world;
-  const next: World = { s, google, writes, load, create, changes, wish, lost, outside, foreign, told, ours };
+  const next: World = { s, google, writes, load, create, timers, changes, wish, lost, outside, foreign, told, ours };
   atRest(next);
   return next;
 }
@@ -456,7 +475,7 @@ const bool = (b: boolean | null) => (b === null ? '.' : b ? '1' : '0');
 const why = (f: Failure | null | undefined) => (f ? f.slice(0, 2) : '.');
 
 /** Everything that can matter later. Of the load numbers, that is only what was written since the newest one. */
-function canon({ s, google, writes, load, create, changes, wish, lost, outside, foreign, told, ours }: World): string {
+function canon({ s, google, writes, load, create, timers, changes, wish, lost, outside, foreign, told, ours }: World): string {
   let out = `${bool(s.open)}${s.load.tag[0]}|${s.query}|${s.cursor}|${s.confirm}|`;
   for (const { key } of s.lists) {
     const r = s.rows.get(key)!;
@@ -465,7 +484,7 @@ function canon({ s, google, writes, load, create, changes, wish, lost, outside, 
     out += key + bool(r.server) + bool(r.want) + bool(r.writing) + failed + bool(r.original) + bool(r.ours) + bool(!!load && r.touched >= s.seq);
   }
   out += '|';
-  for (const u of s.undo) out += u.key + bool(u.to);
+  for (const u of s.undo) out += u.key + bool(u.to) + bool(u.seen) + bool(timers.includes(u));
   if (s.compose) out += `|${s.compose.name},${bool(s.compose.busy)}${why(s.compose.failed)}`;
   out += `|${google.made},${google.has}|`;
   for (const x of [...writes].sort((a, b) => a.k - b.k)) out += x.k + bool(x.member) + bool(x.applied) + bool(x.already);
@@ -478,7 +497,7 @@ function canon({ s, google, writes, load, create, changes, wish, lost, outside, 
 
 /** Same as far as the machine goes: nothing pending is compared. */
 const sameState = (a: State, b: State) => {
-  const world = { google: { made: 0, has: 0 }, writes: [], load: null, create: null, changes: [], wish: [], lost: [], outside: 0, foreign: 0, told: 0, ours: 0 };
+  const world = { google: { made: 0, has: 0 }, writes: [], load: null, create: null, timers: [], changes: [], wish: [], lost: [], outside: 0, foreign: 0, told: 0, ours: 0 };
   return canon({ s: a, ...world }) === canon({ s: b, ...world });
 };
 
@@ -502,7 +521,7 @@ function explore(cfg: Config, { init, update }: Machine = machine): Result {
   const mode: Mode = cfg.mode === 'find' ? { tag: 'find' } : { tag: 'save', place };
   const [s] = init(mode);
   const start: World = {
-    s, google, writes: [], load: { snaps: [google], settled: 0 }, create: null,
+    s, google, writes: [], load: { snaps: [google], settled: 0 }, create: null, timers: [],
     changes: [], wish: Array(total).fill(null), lost: Array(total).fill(null),
     outside: 0, foreign: google.has, told: 0, ours: 0,
   };
@@ -554,17 +573,18 @@ const show = ({ violation }: Result) =>
 // ── The runs ────────────────────────────────────────────────────────────────────────────
 
 const ALL_FAILURES: readonly Failure[] = ['offline', 'changed', 'refused', 'rate-limited', 'signed-out'];
-const WRITES = ['confirm', 'undo', 'reload', 'google', 'close'] as const;
+const WRITES = ['confirm', 'undo', 'reload', 'close'] as const;
 const COMPOSE = ['compose', 'compose-submit'] as const;
 const queries = ['', 'b', 'z'];
 
 const RUNS = {
-  'one list, every failure': { lists: 'A', failures: ALL_FAILURES, user: [...WRITES, 'back'], outside: 1, undo: 4 },
+  'one list, every failure': { lists: 'A', failures: ALL_FAILURES, user: [...WRITES, 'back'], outside: 1, clock: true, undo: 4 },
   'two lists, writing': { lists: 'Ab', user: ['confirm', 'undo', 'reload', 'close'], outside: 1, undo: 1 },
   'two lists, both changed elsewhere': { lists: 'Ab', user: ['confirm', 'undo', 'close'], outside: 2, undo: 1 },
   'two lists, undoing': { lists: 'Ab', failures: ['offline'], user: ['confirm', 'undo'], outside: 1, undo: 2 },
+  'two lists, going quiet': { lists: 'ab', failures: ['refused'], user: ['confirm', 'undo', 'close'], clock: true, undo: 2 },
   'three lists': { lists: 'Abc', failures: ['refused'], user: ['confirm', 'undo', 'close'], outside: 1, undo: 1 },
-  'searching': { lists: 'aB', failures: ['refused'], user: ['activate', 'move', 'confirm', 'undo', 'back', 'google', 'close'], queries, outside: 1, undo: 1 },
+  'searching': { lists: 'aB', failures: ['refused'], user: ['activate', 'move', 'confirm', 'undo', 'back', 'close'], queries, outside: 1, undo: 1 },
   'creating': { lists: 'b', creates: 1, failures: ['refused'], user: ['activate', 'confirm', 'undo', 'back', 'reload', 'close', ...COMPOSE], queries: ['z'], outside: 1, undo: 1 },
   'creating, answers lost': { lists: '', creates: 1, user: [...COMPOSE, 'compose-name', 'confirm', 'undo', 'reload', 'close'], outside: 1, undo: 2 },
   'creating twice': { lists: '', creates: 2, user: [...COMPOSE, 'compose-name', 'undo', 'close'], undo: 1 },
@@ -673,6 +693,16 @@ const MUTANTS: readonly (readonly [invariant: number, bug: string, cfg: Config, 
     const [next, effects] = real(s, e);
     return [e.t === 'query' ? { ...next, cursor: s.cursor } : next, effects];
   }],
+  [11, 'only an answer about a change starts its time', RUNS['one list, every failure'], (s, e) => {
+    const [next, effects] = real(s, e);
+    return [next, effects.filter((x) => x.t !== 'linger' || e.t === 'wrote')];
+  }],
+  [11, 'the time of one change silences another', RUNS['two lists, going quiet'], (s, e) =>
+    real(s, e.t === 'seen' ? { ...e, change: machine.standing(s) ?? e.change } : e)],
+  [11, 'what went quiet cannot be undone', RUNS['one list, every failure'], (s, e) => {
+    const [next, effects] = real(s, e);
+    return [e.t === 'seen' ? { ...next, undo: next.undo.filter((u) => !u.seen) } : next, effects];
+  }],
 ];
 
 test.each(MUTANTS)('catches a break of invariant %i: %s', (invariant, _bug, cfg, update) => {
@@ -681,7 +711,7 @@ test.each(MUTANTS)('catches a break of invariant %i: %s', (invariant, _bug, cfg,
 }, 60_000);
 
 test('every invariant has a mutant', () => {
-  expect([...new Set(MUTANTS.map(([invariant]) => invariant))]).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  expect([...new Set(MUTANTS.map(([invariant]) => invariant))]).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
 });
 
 test('a new name is cut to 40 characters, never through a surrogate pair', () => {

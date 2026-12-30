@@ -128,9 +128,7 @@ export function createPicker(send: (event: Event) => void): Picker {
   const newLabel = el('span');
   const newList = button('', { t: 'compose' }, 'fill new');
   newList.append(svg(PLUS), newLabel);
-  const google = button("Use Google's menu", { t: 'google' }, 'google');
-  google.title = 'For your Starred places';
-  const start = el('div', 'line', newList, google);
+  const start = el('div', 'line', newList);
 
   const missed = el('p', 'error missed');
   const foot = el('div', 'foot', missed, undoLine, ask, form, start);
@@ -257,6 +255,7 @@ export function createPicker(send: (event: Event) => void): Picker {
     foot.hidden = !saving;
     text(changed, change(state));
     undoLine.hidden = confirm !== null || !state.undo.length;
+    attr(undoLine, 'class', standing(state)?.seen ? 'line seen' : 'line');
     text(question, confirm === null ? ''
       : `Remove this place from ${isolate(lists.find(({ key }) => key === confirm)!.name)}? Any note you wrote on it in that list is deleted too.`);
     ask.hidden = confirm === null;

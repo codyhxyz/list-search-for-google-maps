@@ -8,7 +8,6 @@ export interface Deps {
   readonly picker: (send: (event: Event) => void) => Picker;
   readonly toast: (text: string) => void;
   readonly openList: (url: string, newTab: boolean) => void;
-  readonly googleMenu: () => void;
 }
 
 export interface Session {
@@ -89,8 +88,8 @@ export function start(mode: Mode, deps: Deps): Session {
         );
       case 'open-list':
         return deps.openList(effect.url, effect.newTab);
-      case 'google-menu':
-        return deps.googleMenu();
+      case 'linger':
+        return void setTimeout(() => send({ t: 'seen', change: effect.change }), 5000);
       case 'toast':
         return deps.toast(failureText(effect.list, effect.member, effect.why));
     }

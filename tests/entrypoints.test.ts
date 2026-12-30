@@ -19,14 +19,13 @@ const fake = vi.hoisted(() => {
   });
   return browser;
 });
-const page = vi.hoisted(() => ({ take: (() => false) as () => boolean, signal: null as AbortSignal | null, button: true }));
+const page = vi.hoisted(() => ({ take: (() => false) as () => boolean, signal: null as AbortSignal | null }));
 vi.mock('../lib/page', () => ({
   placeFromUrl: (url: string) => {
     const name = /\/place\/(\w+)/.exec(url)?.[1];
     return name ? { fid: name, lat: '0', lng: '0', name } : null;
   },
   onSavePress: (_target: Window, take: () => boolean, signal: AbortSignal) => Object.assign(page, { take, signal }),
-  openGoogleMenu: () => page.button,
 }));
 vi.mock('../lib/maps/api', () => ({ createMapsApi: () => ({}) }));
 vi.mock('../lib/ui/picker', () => ({ createPicker: () => ({}) }));
@@ -217,13 +216,6 @@ describe('content', () => {
     started[0]!.deps.openList('https://example.com/2', false);
     expect(windowOpen.mock.calls).toEqual([['https://example.com/1', '_blank', 'noopener']]);
     expect(assign.mock.calls).toEqual([['https://example.com/2']]);
-  });
-
-  test.each([[true, 0], [false, 1]])("Google's menu, with its button on screen: %s", (button, messages) => {
-    page.take();
-    page.button = button;
-    started[0]!.deps.googleMenu();
-    expect(toasts).toHaveLength(messages);
   });
 });
 

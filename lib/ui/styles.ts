@@ -85,8 +85,9 @@ button[aria-disabled=true] { opacity: .5; cursor: default; }
 button.new { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; border-radius: 20px; }
 .new svg { flex: none; width: 18px; height: 18px; }
 .new span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-button.undo, button.google { padding: 0 8px; margin-right: -8px; }
-button.google { font-size: 12px; font-weight: 400; text-decoration: underline; }
+button.undo { padding: 0 8px; margin-right: -8px; }
+/* Leaving under the pointer would put a list row where Undo was. */
+.seen:not(:hover, :focus-within) { display: none; opacity: 0; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -94,5 +95,6 @@ button.google { font-size: 12px; font-weight: 400; text-decoration: underline; }
   @starting-style { dialog, dialog::backdrop { opacity: 0; } }
   .row { transition: background-color .12s; }
   .badge { transition: opacity .12s; }
+  .seen { transition: opacity .2s, display .2s allow-discrete; }
 }
 `;

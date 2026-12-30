@@ -26,6 +26,8 @@
 //   8  Find mode never writes.
 //   9  A created list appears once, and receives the place exactly once.
 //  10  The cursor is null or a visible row.
+//  11  No change stays announced: once it has landed, its time is running. When that is up, that
+//      change alone goes quiet, and can still be undone.
 
 import { search } from './search';
 import type { Failure, List, ListKey, Place, Snapshot } from './types';
@@ -57,6 +59,14 @@ export interface Compose {
   readonly failed: Failure | null;
 }
 
+export interface Change {
+  readonly key: ListKey;
+  /** What undoing it goes back to. */
+  readonly to: boolean;
+  /** It has been on screen long enough. */
+  readonly seen: boolean;
+}
+
 export interface State {
   readonly mode: Mode;
   readonly open: boolean;
@@ -67,7 +77,7 @@ export interface State {
   readonly query: string;
   readonly cursor: ListKey | null;
   readonly confirm: ListKey | null;
-  readonly undo: readonly { readonly key: ListKey; readonly to: boolean }[];
+  readonly undo: readonly Change[];
   readonly compose: Compose | null;
 }
 
@@ -79,6 +89,7 @@ export type Event =
   | { readonly t: 'write-failed'; readonly key: ListKey; readonly why: Failure }
   | { readonly t: 'created'; readonly list: List }
   | { readonly t: 'create-failed'; readonly why: Failure }
+  | { readonly t: 'seen'; readonly change: Change }
   | { readonly t: 'query'; readonly text: string }
   | { readonly t: 'move'; readonly by: number }
   /** Click or Enter on a row. Without a key: the cursor's row, or compose when nothing matches. */
@@ -91,8 +102,6 @@ export type Event =
   | { readonly t: 'compose-name'; readonly text: string }
   | { readonly t: 'compose-submit' }
   | { readonly t: 'reload' }
-  /** Hands over to Google's own menu, for the lists only it can write. */
-  | { readonly t: 'google' }
   | { readonly t: 'close' };
 
 export type Effect =
@@ -100,7 +109,8 @@ export type Effect =
   | { readonly t: 'write'; readonly key: ListKey; readonly member: boolean }
   | { readonly t: 'create'; readonly name: string }
   | { readonly t: 'open-list'; readonly url: string; readonly newTab: boolean }
-  | { readonly t: 'google-menu' }
+  /** Answer with `seen` once the user has had time to read about `change`. */
+  | { readonly t: 'linger'; readonly change: Change }
   | { readonly t: 'toast'; readonly list: string; readonly member: boolean; readonly why: Failure };
 
 export type Step = readonly [State, readonly Effect[]];
@@ -164,6 +174,12 @@ function settle(s: State, key: ListKey, server: boolean, ours: boolean, why: Fai
 // fails. Until then its row already shows `to`, which is also how a failed change looks.
 export const standing = (s: State) => s.undo.findLast((u) => s.rows.get(u.key)!.want !== u.to);
 
+/** The change on screen, if Google holds it. */
+function landed(s: State): Change | undefined {
+  const last = standing(s);
+  return last && s.open && s.rows.get(last.key)!.writing === null ? last : undefined;
+}
+
 /** Drops the newest change to `key` if the row shows what it was before that change. */
 function trim(undo: State['undo'], key: ListKey, shown: boolean): State['undo'] {
   const i = undo.findLastIndex((u) => u.key === key);
@@ -180,7 +196,7 @@ function flip(s: State, key: ListKey, isUndo: boolean): Step {
   const row = s.rows.get(key)!;
   const undo = trim(s.undo, key, row.want);
   return put(
-    { ...s, undo: isUndo ? undo : [...undo, { key, to: row.want }] },
+    { ...s, undo: isUndo ? undo : [...undo, { key, to: row.want, seen: false }] },
     key,
     { ...row, want: !row.want },
   );
@@ -280,6 +296,12 @@ export function init(mode: Mode): Step {
 }
 
 export function update(s: State, e: Event): Step {
+  const [next, effects] = step(s, e);
+  const change = landed(next);
+  return [next, change && !change.seen && change !== landed(s) ? [...effects, { t: 'linger', change }] : effects];
+}
+
+function step(s: State, e: Event): Step {
   switch (e.t) {
     case 'loaded': return e.seq === s.seq ? loaded(s, e.snapshot) : [s, []];
     case 'load-failed': return e.seq === s.seq ? loadFailed(s, e.why) : [s, []];
@@ -290,11 +312,12 @@ export function update(s: State, e: Event): Step {
     case 'write-failed': return writeFailed(s, e.key, e.why);
     case 'created': return created(s, e.list);
     case 'create-failed': return createFailed(s, e.why);
+    case 'seen': return [{ ...s, undo: s.undo.map((u) => (u === e.change ? { ...u, seen: true } : u)) }, []];
     default: return s.open ? act(s, { ...s, confirm: null }, e) : [s, []];
   }
 }
 
-type Answer = 'loaded' | 'load-failed' | 'wrote' | 'write-failed' | 'created' | 'create-failed';
+type Answer = 'loaded' | 'load-failed' | 'wrote' | 'write-failed' | 'created' | 'create-failed' | 'seen';
 
 /** What the user does. Doing anything else answers an open confirmation with no, hence `calm`. */
 function act(s: State, calm: State, e: Exclude<Event, { t: Answer }>): Step {
@@ -324,8 +347,6 @@ function act(s: State, calm: State, e: Exclude<Event, { t: Answer }>): Step {
       return [{ ...calm, compose: { name, busy: true, failed: null } }, [{ t: 'create', name }]];
     }
     case 'reload': return s.load.tag === 'loading' ? [calm, []] : load(calm);
-    case 'google':
-      return s.mode.tag === 'find' ? [s, []] : then(close(s), (now) => [now, [{ t: 'google-menu' }]]);
     case 'close': return close(s);
   }
 }

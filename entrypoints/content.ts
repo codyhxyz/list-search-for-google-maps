@@ -1,6 +1,6 @@
 import type { Mode } from '../lib/machine';
 import { createMapsApi } from '../lib/maps/api';
-import { onSavePress, openGoogleMenu, placeFromUrl } from '../lib/page';
+import { onSavePress, placeFromUrl } from '../lib/page';
 import { isChanging, start, type Deps, type Session } from '../lib/run';
 import type { Place } from '../lib/types';
 import { createPicker } from '../lib/ui/picker';
@@ -16,9 +16,6 @@ export default defineContentScript({
       picker: createPicker,
       toast,
       openList: (url, newTab) => (newTab ? window.open(url, '_blank', 'noopener') : location.assign(url)),
-      googleMenu: () => {
-        if (!openGoogleMenu(document)) toast("Couldn't open Google's menu, because its Save button isn't on screen.");
-      },
     };
     let current: { session: Session; tag: Mode['tag']; fid: string | undefined } | undefined;
 

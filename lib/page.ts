@@ -64,11 +64,3 @@ export function onSavePress(target: Window, take: () => boolean, signal: AbortSi
     { capture: true, signal },
   );
 }
-
-/** Opens Google's own Save menu. `onSavePress` ignores this click because it is not trusted. */
-export function openGoogleMenu(page: Document): boolean {
-  const buttons = page.querySelectorAll<HTMLButtonElement>(SAVE_BUTTON);
-  const button = [...buttons].find((b) => b.checkVisibility({ visibilityProperty: true }));
-  button?.click();
-  return button !== undefined;
-}

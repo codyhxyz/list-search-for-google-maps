@@ -145,10 +145,16 @@ export class Stage {
     assert.deepEqual({ saved, held }, { saved: names.sort(), held: names }, 'lists checked in the picker, and lists in which Google holds the place');
   }
 
-  async click(label: string, clickCount = 1): Promise<void> {
+  /** Puts the pointer on a row or a button. */
+  async point(label: string): Promise<{ x: number; y: number }> {
     let spot: { x: number; y: number } | null | undefined;
     await this.until(`"${label}" can be clicked`, async () => (spot = (await this.#ask(locate, label)).find(Boolean)));
-    await this.page.mouse.click(spot!.x, spot!.y, { clickCount });
+    await this.page.mouse.move(spot!.x, spot!.y);
+    return spot!;
+  }
+  async click(label: string, clickCount = 1): Promise<void> {
+    const { x, y } = await this.point(label);
+    await this.page.mouse.click(x, y, { clickCount });
   }
   key = (name: string) => this.page.keyboard.press(name);
   /** Replaces what is in the field. */

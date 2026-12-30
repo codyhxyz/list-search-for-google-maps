@@ -55,7 +55,6 @@ describe('the built extension on a fake Google Maps', { concurrency: 6 }, () => 
     await s.truth(BOOKS.fid, 'Ramen', 'Parks');
     await s.shot('1-two-lists');
     await s.click('Undo');
-    await s.see('Saved to Ramen');
     await s.truth(BOOKS.fid, 'Ramen');
     await s.key('Escape');
     await s.shut();
@@ -70,6 +69,12 @@ describe('the built extension on a fake Google Maps', { concurrency: 6 }, () => 
     await s.see('Removed from Ramen');
     await s.truth(BOOKS.fid);
     assert.equal(await s.googleMenu(), false);
+    await s.shot('1-removed');
+    const gone = async () => !(await s.screen()).includes('(Undo)');
+    await s.until('Undo is gone', gone, 10_000);
+    await s.shot('1-quiet');
+    await s.key('ControlOrMeta+Z');
+    await s.truth(BOOKS.fid, 'Ramen');
   });
 
   for (const start of [MAPS, `${MAPS}?q=x`]) {
@@ -267,15 +272,12 @@ describe('the built extension on a fake Google Maps', { concurrency: 6 }, () => 
     assert.equal((await s.heard()).length, 6, "the page's shortcuts work again");
   });
 
-  scene("9 Google's own menu, after opening ours with the keyboard", books, async (s) => {
+  scene("9 Google's Save button, pressed with the keyboard", books, async (s) => {
     await s.page.focus('#save');
     await s.key('Enter');
     await s.see('Ramen');
     await s.truth(BOOKS.fid);
     assert.equal(await s.googleMenu(), false);
-    await s.click("Use Google's menu");
-    await s.shut();
-    assert.equal(await s.googleMenu(), true);
   });
 
   for (const [what, link] of [['nothing', null], ['a dropped pin', 'Dropped pin']] as const) {
@@ -369,6 +371,17 @@ describe('the built extension on a fake Google Maps', { concurrency: 6 }, () => 
     await s.see("Couldn't save to Ramen");
     await s.shot('14-reopened');
     assert.deepEqual([await s.paints("Couldn't save to Ramen"), await s.paints("Couldn't save to Parks")], [true, true], 'not covered');
+  });
+
+  scene('22 Undo does not leave from under the pointer', books, async (s) => {
+    await open(s);
+    await save(s, 'Ramen');
+    await s.point('Undo');
+    await s.page.waitForTimeout(6000);
+    await s.see('(Undo)');
+    await s.point('Parks');
+    await s.until('Undo is gone', async () => !(await s.screen()).includes('(Undo)'), 1000);
+    await s.truth(BOOKS.fid, 'Ramen');
   });
 
   scene('15 a place that was added elsewhere is not removed without asking', books, async (s) => {

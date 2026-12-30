@@ -69,7 +69,7 @@ const stateArb = (pool: readonly List[]): fc.Arbitrary<State> =>
     query: fc.oneof(fc.constant(''), word, fc.string()),
     pick: fc.option(fc.nat()),
     confirm: fc.option(fc.nat(), { freq: 1 }),
-    undo: fc.array(fc.record({ at: fc.nat(), to: fc.boolean() }), { maxLength: 3 }),
+    undo: fc.array(fc.record({ at: fc.nat(), to: fc.boolean(), seen: fc.boolean() }), { maxLength: 3 }),
     compose: fc.option(fc.record({ name: fc.string({ maxLength: 40 }), busy: fc.boolean(), failed: fc.option(failure) })),
   }).map(({ save, place, load, lists, rows, query, pick, confirm, undo, compose }) => {
     const map = new Map(lists.map((list, i) => [list.key, rows[i]!]));
@@ -80,7 +80,7 @@ const stateArb = (pool: readonly List[]): fc.Arbitrary<State> =>
       open: true, load, seq: 1, lists, rows: map, query,
       cursor: at(visible, pick)?.list.key ?? null,
       confirm: (save && at(lists, confirm)?.key) || null,
-      undo: save && lists.length ? undo.map((u) => ({ key: at(lists, u.at)!.key, to: u.to })) : [],
+      undo: save && lists.length ? undo.map(({ at: n, ...u }) => ({ key: at(lists, n)!.key, ...u })) : [],
       compose: save ? compose : null,
     };
   });
@@ -156,7 +156,7 @@ const base: State = {
 };
 const asking: State = { ...base, confirm: cafes.key };
 const composing: State = { ...base, compose: { name: 'Trips', busy: false, failed: null } };
-const undoable: State = { ...base, undo: [{ key: cafes.key, to: false }] };
+const undoable: State = { ...base, undo: [{ key: cafes.key, to: false, seen: false }] };
 
 /** A button the user can see: not in a hidden part. */
 const visibleButton = (shadow: ShadowRoot, label: string) =>
@@ -191,7 +191,6 @@ describe('pointer', () => {
     ['Create', composing, { t: 'compose-submit' }],
     ['New list', base, { t: 'compose' }],
     ['Create “\u2068zoo\u2069”', { ...base, query: 'zoo', cursor: null }, { t: 'compose' }],
-    ["Use Google's menu", base, { t: 'google' }],
     ['Try again', { ...base, load: { tag: 'failed', why: 'offline' } }, { t: 'reload' }],
   ])('%s', (label, state, event) => {
     const { shadow, sent } = open(state);
