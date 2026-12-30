@@ -1,0 +1,87 @@
+[
+  {
+    "case": "opened directly", 
+    "seen": true, 
+    "url": "https://www.google.com/maps/place/Lantern+Street+Books/@40.1234567,-75.7654321,17z/data=!3m2!1e3!5s0x80bb22cc33dd44ee:0x1a2b3c4d5e6f7081!4m6!3m5!1s0x80aa11bb22cc33dd:0xf0e1d2c3b4a59687!8m2!3d40.1234567!4d-75.7654321!16zL20vMDJhYmNk?entry=ttu", 
+    "place": {
+      "fid": "0x80aa11bb22cc33dd:0xf0e1d2c3b4a59687", 
+      "lat": "40.1234567", 
+      "lng": "-75.7654321", 
+      "name": "Lantern Street Books"
+    }
+  }, 
+  {
+    "case": "another place clicked on the map: the previous place comes first", 
+    "seen": true, 
+    "url": "https://www.google.com/maps/place/Lantern+Street+Books/@40.1234567,-75.7654321,17z/data=!3m1!1e3!4m14!1m7!3m6!1s0x80bb22cc33dd44ee:0x1a2b3c4d5e6f7081!2sOld+Mill+Museum!8m2!3d40.1!4d-75.7!16zL20vMDFhYmNk!3m5!1s0x80aa11bb22cc33dd:0xf0e1d2c3b4a59687!8m2!3d40.1234567!4d-75.7654321!16s%2Fg%2F11abcdefgh?entry=ttu", 
+    "place": {
+      "fid": "0x80aa11bb22cc33dd:0xf0e1d2c3b4a59687", 
+      "lat": "40.1234567", 
+      "lng": "-75.7654321", 
+      "name": "Lantern Street Books"
+    }
+  }, 
+  {
+    "case": "opened from search results", 
+    "seen": true, 
+    "url": "https://www.google.com/maps/place/Lantern+Street+Books/@40.1234567,-75.7654321,17z/data=!3m1!1e3!4m10!1m2!2m1!1sbook+shops!3m6!1s0x80aa11bb22cc33dd:0xf0e1d2c3b4a59687!8m2!3d40.1234567!4d-75.7654321!15sRml4dHVyZQ!16zL20vMDJhYmNk", 
+    "place": {
+      "fid": "0x80aa11bb22cc33dd:0xf0e1d2c3b4a59687", 
+      "lat": "40.1234567", 
+      "lng": "-75.7654321", 
+      "name": "Lantern Street Books"
+    }
+  }, 
+  {
+    "case": "opened from a search near another place", 
+    "seen": true, 
+    "url": "https://www.google.com/maps/place/Lantern+Street+Books/@40.1234567,-75.7654321,17z/data=!3m1!1e3!4m16!1m8!2m7!1scoffee!3m5!2sOld+Mill+Museum!3s0x80bb22cc33dd44ee:0x1a2b3c4d5e6f7081!4m2!1d-75.7!2d40.1!3m6!1s0x80aa11bb22cc33dd:0xf0e1d2c3b4a59687!8m2!3d40.1234567!4d-75.7654321!15sRml4dHVyZQ!16s%2Fg%2F11abcdefgh", 
+    "place": {
+      "fid": "0x80aa11bb22cc33dd:0xf0e1d2c3b4a59687", 
+      "lat": "40.1234567", 
+      "lng": "-75.7654321", 
+      "name": "Lantern Street Books"
+    }
+  }, 
+  {
+    "case": "opened from a list", 
+    "seen": true, 
+    "url": "https://www.google.com/maps/place/Lantern+Street+Books/@40.1234567,-75.7654321,17z/data=!3m1!1e3!4m10!1m3!11m2!2scafeFixtureListIdNotRe!3e3!3m5!1s0x80aa11bb22cc33dd:0xf0e1d2c3b4a59687!8m2!3d40.1234567!4d-75.7654321!16s%2Fg%2F11abcdefgh", 
+    "place": {
+      "fid": "0x80aa11bb22cc33dd:0xf0e1d2c3b4a59687", 
+      "lat": "40.1234567", 
+      "lng": "-75.7654321", 
+      "name": "Lantern Street Books"
+    }
+  }, 
+  {
+    "case": "dropped pin", 
+    "seen": true, 
+    "url": "https://www.google.com/maps/place/40%C2%B007'24.4%22N+75%C2%B045'55.6%22W/@40.1234567,-75.7654321,17z/data=!3m2!1e3!4b1!4m4!3m3!8m2!3d40.1234567!4d-75.7654321", 
+    "place": null
+  }, 
+  {
+    "case": "dropped pin after Google saved it", 
+    "seen": true, 
+    "url": "https://www.google.com/maps/place/40%C2%B007'24.4%22N+75%C2%B045'55.6%22W/@40.1234567,-75.7654321,17z/data=!3m1!1e3!4m10!1m5!3m4!2zRml4dHVyZQ!8m2!3d40.1234567!4d-75.7654321!3m3!8m2!3d40.1234567!4d-75.7654321", 
+    "place": null
+  }, 
+  {
+    "case": "dropped pin while a place was open: the only ID is the previous place", 
+    "seen": false, 
+    "url": "https://www.google.com/maps/place/40%C2%B007'24.4%22N+75%C2%B045'55.6%22W/@40.1234567,-75.7654321,17z/data=!3m1!1e3!4m12!1m7!3m6!1s0x80bb22cc33dd44ee:0x1a2b3c4d5e6f7081!2sOld+Mill+Museum!8m2!3d40.1!4d-75.7!16zL20vMDFhYmNk!3m3!8m2!3d40.1234567!4d-75.7654321", 
+    "place": null
+  }, 
+  {
+    "case": "a list, opened while a place was open", 
+    "seen": true, 
+    "url": "https://www.google.com/maps/@40.1,-75.7,13z/data=!3m1!1e3!4m11!1m7!3m6!1s0x80bb22cc33dd44ee:0x1a2b3c4d5e6f7081!2sOld+Mill+Museum!8m2!3d40.1!4d-75.7!16zL20vMDFhYmNk!11m2!2scafeFixtureListIdNotRe!3e3", 
+    "place": null
+  }, 
+  {
+    "case": "search results near a place", 
+    "seen": true, 
+    "url": "https://www.google.com/maps/search/coffee/@40.1,-75.7,15z/data=!3m2!1e3!4b1!4m7!2m6!3m5!2sOld+Mill+Museum!3s0x80bb22cc33dd44ee:0x1a2b3c4d5e6f7081!4m2!1d-75.7!2d40.1", 
+    "place": null
+  }
+]

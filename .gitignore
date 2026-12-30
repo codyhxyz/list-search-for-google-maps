@@ -1,0 +1,17 @@
+node_modules
+.output
+.wxt
+*.log
+*.zip
+.DS_Store
+
+# The store screenshot project
+screenshots/node_modules
+screenshots/.next
+screenshots/tsconfig.tsbuildinfo
+
+.secrets.local.json
+.claude/worktrees/
+
+# cce-init marker (local-only; signals init has been run)
+.cce-init-done

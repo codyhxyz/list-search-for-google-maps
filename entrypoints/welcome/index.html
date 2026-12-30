@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>List Search for Google Maps</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="city"><object data="./city.svg" tabindex="-1" aria-hidden="true"></object><div></div></div>
+
+    <!-- city.svg is drawn in Google's palette put through a matrix, one for light and one for dark. These undo it. -->
+    <svg class="undo" aria-hidden="true">
+      <filter id="light" color-interpolation-filters="sRGB">
+        <feColorMatrix values="1.705 -.993 -.1 0 .4  -.216 1.273 -.073 0 .025  -.191 -.643 1.935 0 -.058  0 0 0 1 0" />
+      </filter>
+      <filter id="dark" color-interpolation-filters="sRGB">
+        <feColorMatrix values="1.564 -2.216 -.224 0 1.224  -.699 -.128 -.237 0 1.088  -.702 -2.361 1.984 0 1.055  0 0 0 1 0" />
+      </filter>
+    </svg>
+
+    <header><img src="../../assets/icon.svg" width="28" height="28" alt="" /> List Search for Google Maps</header>
+
+    <main>
+      <h1>Search your lists when you save a place</h1>
+
+      <a class="google" href="https://www.google.com/maps/" target="_blank" rel="noopener">
+        <svg viewBox="0 0 28 40" aria-hidden="true">
+          <path fill="#ea4335" d="M14 40c-1-7-4-10-8-15a14 14 0 1 1 16 0c-4 5-7 8-8 15Z" />
+          <circle cx="14" cy="14" r="5" fill="#a50e0e" />
+        </svg>
+        <span>google.com/maps</span>
+      </a>
+
+      <section>
+        <p>Already open in a tab? Reload it.</p>
+        <dl>
+          <div>
+            <dt>
+              <span class="save">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 3h14v18l-7-3-7 3Zm2 2v13l5-2.2 5 2.2V5Z" /></svg>
+                Save
+              </span>
+              <button data-command="save" title="Change this key"></button>
+              <img src="../../assets/icon.svg" width="32" height="32" alt="Toolbar icon" />
+            </dt>
+            <dd>Your lists, with a search box</dd>
+          </div>
+          <div>
+            <dt><button data-command="find" title="Change this key"></button></dt>
+            <dd>Any list, by name</dd>
+          </div>
+        </dl>
+      </section>
+    </main>
+
+    <footer>
+      <a data-link="privacy">Privacy</a>
+      <a data-link="issues">Get help</a>
+      <a data-link="repo">Source code</a>
+      <span>Not affiliated with Google. Google Maps is a trademark of Google LLC.</span>
+    </footer>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

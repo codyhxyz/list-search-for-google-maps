@@ -1,0 +1,143 @@
+/* A paper city map with its legend on top. The link cuts through the legend to the same city in Google's colors. */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#fbfcf8, #0e2024);
+  --ink: light-dark(#0b3d46, #d9ecee);
+  --muted: light-dark(#4b666b, #9dbcc1);
+  --undo: url(#light);
+}
+@media (prefers-color-scheme: dark) { :root { --undo: url(#dark); } }
+
+* { box-sizing: border-box; margin: 0; }
+body { color: var(--ink); font: 16px/1.4 Optima, Candara, 'Segoe UI', system-ui, sans-serif; }
+/* The map drags without script. Chrome makes a box's resize grip as large as its scrollbars, so here the grip is as large as the map, and the map hangs from the corner that the grip moves. */
+.city {
+  --w: max(150vw, 240vh);
+  --h: calc(var(--w) * .625);
+  position: fixed;
+  left: calc(100vw - var(--w));
+  top: calc(100vh - var(--h));
+}
+.city object { position: absolute; right: 0; bottom: 0; width: var(--w); height: var(--h); will-change: transform; }
+.city div {
+  width: calc(1.5 * var(--w) - 50vw);
+  height: calc(1.5 * var(--h) - 50vh);
+  min-width: var(--w);
+  min-height: var(--h);
+  max-width: calc(2 * var(--w) - 100vw);
+  max-height: calc(2 * var(--h) - 100vh);
+  overflow: scroll;
+  resize: both;
+  opacity: 0;
+  animation: let-go 1ms;
+}
+.city div::-webkit-scrollbar { width: var(--w); height: var(--h); }
+/* Over a grip Chrome shows its own cursor. A cover shows ours, and a press on it still counts as one on the box. */
+.city div::before { content: ''; position: absolute; inset: 0; cursor: grab; }
+/* While a box resizes, its page cannot change the cursor, but the map is a page of its own and can. */
+.city:active div { pointer-events: none; animation: none; }
+/* Chrome misses a release over that page or a context menu. Without scrollbars for a frame, it lets go. */
+@keyframes let-go { from { overflow: visible; } }
+.undo { position: absolute; width: 0; height: 0; }
+:focus-visible { outline: 3px solid light-dark(#1b7f92, #7fd0df); outline-offset: 3px; }
+
+header, footer { position: fixed; z-index: 2; background: var(--paper); }
+header { inset: 0 auto auto 0; display: flex; align-items: center; gap: 10px; padding: 9px 16px 9px 10px; font-weight: 600; }
+footer { inset: auto 0 0 auto; padding: 2px 6px; color: var(--muted); font-size: 12px; text-align: right; }
+footer a { margin-right: 10px; color: inherit; text-underline-offset: 2px; }
+
+main {
+  display: grid;
+  grid-template-columns: min(500px, 100% - 48px);
+  place-content: center;
+  min-height: 100svh;
+  padding: 56px 0;
+  overflow: clip;
+  text-align: center;
+  pointer-events: none;
+}
+main > * { pointer-events: auto; }
+/* A drag that crosses the link is not a hover. */
+.city:active ~ main > * { pointer-events: none; }
+
+/* The double border that maps have around their legend, open where the link cuts through. */
+h1, section {
+  position: relative;
+  z-index: 1;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 0 0 0 5px var(--paper), 0 0 0 8px var(--ink);
+}
+h1 {
+  padding: clamp(16px, 3.6vh, 34px) 20px clamp(14px, 2.8vh, 26px);
+  border-bottom: 0;
+  clip-path: inset(-8px -8px 0);
+  font-size: clamp(26px, 8vw, 40px);
+  font-weight: 600;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+section { padding: 12px 20px clamp(16px, 3.2vh, 30px); border-top: 0; clip-path: inset(0 -8px -8px); }
+
+.google {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  height: clamp(132px, 20vh, 190px);
+  margin: 0 max(-56px, 50% - 50vw);
+  border-radius: 16px;
+  box-shadow: 0 1px 3px #0005, 0 8px 28px #0004;
+  color: #1f1f1f;
+  font: 500 16px/1 'Google Sans', Roboto, Arial, sans-serif;
+  text-decoration: none;
+}
+/* Covers the screen, clipped to the link until the pointer lets it out. */
+.google::before {
+  content: '';
+  position: absolute;
+  inset: -100vmax;
+  clip-path: inset(100vmax round 16px);
+  backdrop-filter: var(--undo);
+  pointer-events: none;
+}
+.google > * { position: relative; }
+.google svg { height: 60px; }
+.google span { padding: 12px 20px; border-radius: 99px; background: #fff; box-shadow: 0 1px 3px #0004, 0 2px 8px #0002; }
+@media (prefers-reduced-motion: no-preference) {
+  .google { transition: box-shadow .3s; }
+  .google::before { transition: clip-path .7s cubic-bezier(.3, 0, .1, 1); }
+  .google:is(:hover, :focus-visible) { box-shadow: none; }
+  .google:is(:hover, :focus-visible)::before { clip-path: inset(0); }
+}
+
+p { color: var(--muted); font-size: 14px; }
+dl { display: flex; flex-wrap: wrap; justify-content: space-evenly; gap: 14px 20px; margin-top: clamp(12px, 2.4vh, 22px); }
+dt { display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; margin-bottom: 6px; }
+.save {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px 0 12px;
+  border-radius: 18px;
+  background: #d3f7ff;
+  color: #014f5a;
+  font: 500 14px 'Google Sans', Roboto, Arial, sans-serif;
+}
+.save svg { width: 18px; }
+button {
+  min-width: 44px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid;
+  border-bottom-width: 4px;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:active { height: 33px; border-bottom-width: 1px; translate: 0 1.5px; }

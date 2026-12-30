@@ -1,0 +1,13 @@
+{
+  "scripts": [
+    "(function(){var kEI='FixtureSession000000000';})();", 
+    "window.WIZ_global_data = {\"QrtxK\":\"0\"};", 
+    "window.APP_OPTIONS=[null,null,null,\"text with ] and [ and \\\\\\\" inside\",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,[null,null,\"AMAact02FixtureTokenNotReal0000000:1798500000000\",null,null,null,\"AMAact06FixtureTokenNotReal0000000:1798500000000\",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,\"AMAact24FixtureTokenNotReal0000000:1798500000000\",\"AMAact25FixtureTokenNotReal0000000:1798500000000\",\"AMAact26FixtureTokenNotReal0000000:1798500000000\",\"AMAact27FixtureTokenNotReal0000000:1798500000000\",\"AMAact28FixtureTokenNotReal0000000:1798500000000\",\"AMAact29FixtureTokenNotReal0000000:1798500000000\",\"AMAact30FixtureTokenNotReal0000000:1798500000000\",\"AMAact31FixtureTokenNotReal0000000:1798500000000\",null,\"AMAact33FixtureTokenNotReal0000000:1798500000000\",null,null,null,null,null,null,null,null,null,null,null,\"AMAact45FixtureTokenNotReal0000000:1798500000000\"],null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null];"
+  ], 
+  "expect": {
+    "session": "0", 
+    "createitem": "AMAact28FixtureTokenNotReal0000000:1798500000000", 
+    "deleteitem": "AMAact26FixtureTokenNotReal0000000:1798500000000", 
+    "create": "AMAact27FixtureTokenNotReal0000000:1798500000000"
+  }
+}
