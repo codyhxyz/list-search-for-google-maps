@@ -29,10 +29,7 @@
  *   source) but keeps the output dir clean if you scope to just CWS at first.
  * - `brand` is optional. Leave empty to use hyperframes' reasonable defaults.
  *
- * The factory ships 1 placeholder entry with deliberately-bad copy ("Your
- * killer feature here", "your-extension-name"). The validator rule
- * `ship-ready-video` blocks ship mode until these placeholders are gone AND
- * at least one exported file sits in `.output/videos/`.
+ * To film it: from the repo root, `npm run film`.
  */
 
 export type VideoExportTarget = {
@@ -108,57 +105,30 @@ export interface VideoConfig {
   brand?: VideoBrand;
 }
 
-/**
- * Factory-default placeholder. Change all of these before shipping.
- * The validator rule `ship-ready-video` greps for "Your killer feature here"
- * and "your-extension-name" (distinctive strings that survive partial edits)
- * and blocks `npm run check:cws:ship` until they are gone.
- */
+/** `screenshots/film.mts` films this into `.output/videos/`, from the built extension. */
 export const video: VideoConfig = {
   targetLengthSeconds: 30,
-  extensionName: 'your-extension-name',
-  hook: 'Your killer feature here, in one sentence.',
+  extensionName: 'List Search for Google Maps',
+  hook: 'Search your lists when you save a place',
   beats: [
     {
-      id: 'hook',
+      id: 'map',
       startAt: 0,
-      caption: 'Your killer feature here',
-      visual: 'Logo pulse; extension name appears. Replace this copy before shipping.',
-      narration: 'Your one-sentence hook goes here.',
+      caption: 'Search your lists when you save a place',
+      visual: 'The welcome page. A pointer drags the city, then reaches the Google Maps link, and its colors flood the map.',
     },
     {
-      id: 'problem',
-      startAt: 3,
-      caption: 'The specific problem your users have',
-      visual: 'Show the user struggling without the extension — real screen recording preferred.',
-      narration: 'Here is the exact pain point, described in one sentence.',
+      id: 'search',
+      startAt: 6,
+      caption: 'Words in any order',
+      visual: 'The picker on a place. "tokyo coffee" is typed, Coffee in Tokyo is the one list left, and Enter saves to it.',
     },
     {
-      id: 'solution',
-      startAt: 12,
-      caption: 'What your extension does about it',
-      visual: 'Install the extension; show it activating on the same screen.',
-      narration: 'The extension does this one thing; demonstrate it plainly.',
-    },
-    {
-      id: 'feature',
-      startAt: 20,
-      caption: 'One secondary feature worth highlighting',
-      visual: 'Zoom in on a specific UI element that delivers the secondary benefit.',
-      narration: 'Plus: one more thing users will love.',
-    },
-    {
-      id: 'cta',
-      startAt: 26,
-      caption: 'Get it on the Chrome Web Store',
-      visual: 'Extension name, CWS badge, link / URL.',
-      narration: 'Available on the Chrome Web Store.',
+      id: 'name',
+      startAt: 11,
+      caption: 'List Search for Google Maps',
+      visual: 'The link preview: the name, and a window in the map with a search in it.',
     },
   ],
-  exports: {
-    cws: true,
-    productHunt: true,
-    socialHorizontal: true,
-    socialVertical: false,
-  },
+  exports: { cws: true },
 };

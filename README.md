@@ -2,7 +2,7 @@
 
 A search box for the Google Maps Save menu. For Chrome on desktop.
 
-![A city map with a card on it that says: Search your lists when you save a place](docs/welcome.png)
+![A city map being dragged. Then the pointer reaches a window in it, and Google Maps’ colors flood the whole map](docs/demo.gif)
 
 | Press | Get |
 |---|---|

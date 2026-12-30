@@ -17,16 +17,9 @@
  *   entry. Add a second config entry if you want a dark variant.
  * - `browserUrl` is the URL shown in the frame's address bar. For popup /
  *   sidepanel / welcome shots, pick something representative of where the
- *   user would actually see them. Factory defaults are obvious placeholders.
+ *   user would actually see them.
  *
- * The factory ships 5 placeholder entries with deliberately-bad copy
- * ("Your killer feature here", URLs at "your-target-site.com"). The validator
- * rule `ship-ready-screenshots` fails ship mode until these placeholders are
- * gone, forcing real customization before submission.
- *
- * To generate PNGs: from the repo root, `npm run screenshots`.
- * To strip the screenshot pipeline entirely: delete the `screenshots/` folder.
- * The `ship-ready-screenshots` validator rule no-ops when the folder is gone.
+ * To draw them: from the repo root, `npm run screenshots`.
  */
 
 /**
@@ -77,50 +70,41 @@ export interface ScreenshotConfig {
   browserUrl?: string;
 }
 
-/**
- * Factory-default placeholders. Change all of these before shipping.
- * The validator rule `ship-ready-screenshots` greps for these exact strings
- * and blocks `npm run check:cws:ship` until they are gone.
- */
+/** `screenshots/stage.mts` draws each of these into `.output/screenshots/`. */
 export const screenshots: ScreenshotConfig[] = [
   {
-    id: 'hero-popup',
-    surface: 'popup',
-    theme: 'light',
-    headline: 'Your killer feature here',
-    subhead: 'One sentence that sells the click. Replace this copy before shipping.',
-    browserUrl: 'https://your-target-site.com',
-  },
-  {
-    id: 'sidepanel-focus',
-    surface: 'sidepanel',
-    theme: 'light',
-    headline: 'Your killer feature here — sidepanel',
-    subhead: 'Describe what the sidepanel shows and why users keep it open.',
-    browserUrl: 'https://your-target-site.com/dashboard',
-  },
-  {
-    id: 'options-settings',
-    surface: 'options',
-    theme: 'light',
-    headline: 'Tune it to fit your workflow',
-    subhead: 'Show off the settings that matter. Replace this copy before shipping.',
-    browserUrl: 'chrome-extension://your-target-site.com/options.html',
-  },
-  {
-    id: 'welcome-onboarding',
-    surface: 'welcome',
-    theme: 'light',
-    headline: 'First-run walkthrough',
-    subhead: 'The welcome page that greets users after install. Customize the copy.',
-    browserUrl: 'chrome-extension://your-target-site.com/welcome.html',
-  },
-  {
-    id: 'in-page-action',
+    id: 'search',
     surface: 'content-in-page',
     theme: 'dark',
-    headline: 'Works where your users already are',
-    subhead: 'Content script overlay on a real page. Replace this copy before shipping.',
-    browserUrl: 'https://your-target-site.com/article/42',
+    headline: 'Search your lists when you save a place',
+    subhead: 'A few letters instead of a long scroll.',
+  },
+  {
+    id: 'any-order',
+    surface: 'content-in-page',
+    theme: 'dark',
+    headline: 'Words in any order',
+    subhead: 'Half a name is enough, and accents don’t matter.',
+  },
+  {
+    id: 'several-lists',
+    surface: 'content-in-page',
+    theme: 'dark',
+    headline: 'Several lists in one go',
+    subhead: 'The picker stays open, and every save has an undo.',
+  },
+  {
+    id: 'new-list',
+    surface: 'content-in-page',
+    theme: 'dark',
+    headline: 'No match? A new list',
+    subhead: 'Private, and already named with what you typed.',
+  },
+  {
+    id: 'find-a-list',
+    surface: 'content-in-page',
+    theme: 'dark',
+    headline: 'Any list, by name',
+    subhead: 'Alt+P on Google Maps, or Option+P on a Mac.',
   },
 ];
