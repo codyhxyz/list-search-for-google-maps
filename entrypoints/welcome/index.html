@@ -33,24 +33,26 @@
       </a>
 
       <section>
-        <p>Already open in a tab? Reload it.</p>
-        <dl>
-          <div>
-            <dt>
-              <span class="save">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 3h14v18l-7-3-7 3Zm2 2v13l5-2.2 5 2.2V5Z" /></svg>
-                Save
-              </span>
-              <button data-command="save" title="Change this key"></button>
-              <img src="../../assets/icon.svg" width="32" height="32" alt="Toolbar icon" />
-            </dt>
-            <dd>Your lists, with a search box</dd>
-          </div>
-          <div>
-            <dt><button data-command="find" title="Change this key"></button></dt>
-            <dd>Any list, by name</dd>
-          </div>
-        </dl>
+        <p>
+          Click
+          <span class="save">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 3h14v18l-7-3-7 3Zm2 2v13l5-2.2 5 2.2V5Z" /></svg>
+            Save
+          </span>
+          on any place to search your lists
+        </p>
+        <small>If Google Maps was already open, refresh the page first.</small>
+        <button popovertarget="keybinds">Keybinds</button>
+        <div id="keybinds" popover>
+          <h2>Keybinds</h2>
+          <dl>
+            <dt>Save this place to a list</dt>
+            <dd><kbd data-command="save"></kbd></dd>
+            <dt>Find one of your lists</dt>
+            <dd><kbd data-command="find"></kbd></dd>
+          </dl>
+          <button id="edit">Edit keybinds</button>
+        </div>
       </section>
     </main>
 

@@ -291,10 +291,13 @@ describe('the built extension on a fake Google Maps', { concurrency: 6 }, () => 
   }
 
   scene('11 commands, opening a list, and the welcome page', books, async (s) => {
-    assert.match(await s.welcome.innerText('main'), /Search your lists when you save a place[^]*(⌥|Alt\+)S[^]*(⌥|Alt\+)P/);
-    assert.doesNotMatch(await s.welcome.innerText('main'), /Pick a key/);
     await s.welcome.setViewportSize({ width: 1280, height: 600 });
-    assert.ok(await s.welcome.evaluate(`document.querySelectorAll('[data-command]').forEach((key) => (key.textContent = 'Pick a key')); document.documentElement.scrollHeight <= innerHeight`), 'the welcome page scrolls');
+    assert.match(await s.welcome.innerText('main'), /Search your lists when you save a place/);
+    assert.ok(await s.welcome.evaluate('document.documentElement.scrollHeight <= innerHeight'), 'the welcome page scrolls');
+    await s.welcome.click('text="Keybinds"');
+    assert.match(await s.welcome.innerText('#keybinds'), /Save this place to a list\s+(⌥|Alt\+)S\s+Find one of your lists\s+(⌥|Alt\+)P/);
+    await s.welcome.keyboard.press('Escape');
+    assert.equal(await s.welcome.isVisible('#keybinds'), false);
     // The drag rests on how Chrome happens to resize boxes, so a new Chrome could take it away.
     const city = () => s.welcome.locator('.city object').boundingBox();
     const { mouse } = s.welcome;

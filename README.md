@@ -7,7 +7,7 @@ A search box for the Google Maps Save menu. For Chrome on desktop.
 | Press | Get |
 |---|---|
 | **Save**, or `Alt`+`S` | Your lists, with a search box |
-| `Alt`+`P` | Any list, by name |
+| `Alt`+`P` | Find one of your lists |
 
 On a Mac, `Alt` is `Option`.
 

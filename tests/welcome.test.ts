@@ -32,9 +32,9 @@ test('the page shows the keys Chrome assigned, and only links with an address', 
   const getAll = async () => Object.entries({ _execute_action: '', ...assigned }).map(([name, shortcut]) => ({ name, shortcut }));
   vi.stubGlobal('browser', { commands: { getAll }, tabs: { create } });
   await import('../entrypoints/welcome/main');
-  expect(keys()).toEqual(['⌥S', 'Pick a key']);
+  expect(keys()).toEqual(['⌥S', 'Not set']);
 
-  document.querySelector<HTMLElement>('[data-command="find"]')!.click();
+  document.querySelector<HTMLElement>('#edit')!.click();
   expect(create.mock.calls).toEqual([[{ url: 'chrome://extensions/shortcuts' }]]);
   assigned = { save: '⌥S', find: '⌥L' };
   window.dispatchEvent(new Event('focus'));
