@@ -1,0 +1,28 @@
+{
+  "description": "store/listing-description.txt",
+  "category": "Tools",
+  "language": "English",
+  "homepage": "https://github.com/codyhxyz/list-search-for-google-maps",
+  "support": "https://github.com/codyhxyz/list-search-for-google-maps/issues",
+  "icon": ".output/chrome-mv3/icons/128.png",
+  "screenshots": [
+    ".output/screenshots/search.png",
+    ".output/screenshots/any-order.png",
+    ".output/screenshots/several-lists.png",
+    ".output/screenshots/new-list.png",
+    ".output/screenshots/find-a-list.png"
+  ],
+  "smallTile": ".output/promo-tiles/small.png",
+  "marquee": ".output/promo-tiles/marquee.png",
+  "singlePurpose": "Search your Google Maps lists by name, to save a place to them or open them.",
+  "justifications": {
+    "Host permission justification": "The extension runs only on https://www.google.com/maps. It opens its picker there when the user presses Save, reads the place from the page's address, and asks Google Maps for the user's lists and saves to them. It needs no other site and no other permission."
+  },
+  "dataCollected": [
+    "Personally identifiable information",
+    "Website content"
+  ],
+  "certifyLimitedUse": true,
+  "privacyPolicy": "https://github.com/codyhxyz/list-search-for-google-maps/blob/main/PRIVACY.md",
+  "visibility": "Private"
+}
