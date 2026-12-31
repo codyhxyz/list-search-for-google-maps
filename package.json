@@ -2,7 +2,7 @@
   "name": "list-search-for-google-maps",
   "description": "Adds a search box to the Google Maps Save menu.",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "scripts": {
     "dev": "wxt",
