@@ -13,14 +13,7 @@ On a Mac, `Alt` is `Option`.
 
 ## Install
 
-```bash
-git clone https://github.com/codyhxyz/list-search-for-google-maps.git
-cd list-search-for-google-maps
-npm install
-npm run build
-```
-
-Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick `.output/chrome-mv3`. Reload any Google Maps tabs you already had open.
+[**Add it from the Chrome Web Store**](https://chromewebstore.google.com/detail/deihbpbpegfdmomcdccobemhmaodkppj), then reload any Google Maps tabs you already had open.
 
 ## Limits
 
